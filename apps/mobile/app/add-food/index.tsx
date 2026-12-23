@@ -153,7 +153,7 @@ function RecentFoods({ meal, date, onAdded }: { meal: Meal; date: string; onAdde
     };
   }, [requestWithSession]);
 
-  async function add({ food, unit, quantity }: RecentFood) {
+  async function addRecentFood({ food, unit, quantity }: RecentFood) {
     setIsBusy(true);
     setError(null);
     try {
@@ -178,7 +178,7 @@ function RecentFoods({ meal, date, onAdded }: { meal: Meal; date: string; onAdde
             recentFood={recentFood}
             units={units}
             isDisabled={isBusy}
-            onPress={() => add(recentFood)}
+            onPress={() => addRecentFood(recentFood)}
           />
         ))}
       </ScrollView>

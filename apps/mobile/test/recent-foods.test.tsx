@@ -1,5 +1,6 @@
 import { userEvent } from "@testing-library/react-native";
-import { renderRouter, screen, within } from "expo-router/testing-library";
+import { router } from "expo-router";
+import { act, renderRouter, screen, within } from "expo-router/testing-library";
 import type { Food, LogEntry, Profile } from "@plate/shared";
 import { fakeLogBackend, noNutrients } from "./support/fake-log-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
@@ -39,7 +40,7 @@ const now = new Date(2026, 11, 23, 9, 30);
 const today = "2026-12-23";
 const yesterday = "2026-12-22";
 
-function entry(food: Food, grams: number, date = yesterday): Omit<LogEntry, "id" | "nutrients"> {
+function makeEntry(food: Food, grams: number, date = yesterday): Omit<LogEntry, "id" | "nutrients"> {
   return { date, meal: "breakfast", food, unit: "grams", quantity: grams, grams };
 }
 
@@ -81,7 +82,7 @@ async function openAddFood(meal: string) {
   return user;
 }
 
-function recentFoodButtons() {
+function queryRecentFoodButtons() {
   return screen.queryAllByRole("button", { name: /^Add .* again$/ });
 }
 
@@ -89,7 +90,7 @@ describe("Recent foods in Add food", () => {
   it("shows a food logged earlier under Recent, once, with its last amount and kcal", async () => {
     fakeLogBackend({
       profile: testerProfile,
-      entries: [entry(oats, 40, "2026-12-20"), entry(chickenBreast, 150), entry(oats, 80)],
+      entries: [makeEntry(oats, 40, "2026-12-20"), makeEntry(chickenBreast, 150), makeEntry(oats, 80)],
     });
     await openAddFood("Lunch");
 
@@ -98,7 +99,7 @@ describe("Recent foods in Add food", () => {
     expect(within(oatsCard).getByText("Oats")).toBeVisible();
     expect(within(oatsCard).getByText("80 g")).toBeVisible();
     expect(within(oatsCard).getByText("304")).toBeVisible();
-    expect(recentFoodButtons().map((button) => button.props.accessibilityLabel)).toEqual([
+    expect(queryRecentFoodButtons().map((button) => button.props.accessibilityLabel)).toEqual([
       "Add Oats, 80 g, 304 kcal again",
       "Add Chicken breast, 150 g, 240 kcal again",
     ]);
@@ -112,16 +113,16 @@ describe("Recent foods in Add food", () => {
       nutrientsPerGram: { ...noNutrients, kcal: 1 },
       serving: null,
     }));
-    fakeLogBackend({ profile: testerProfile, entries: foods.map((food) => entry(food, 100)) });
+    fakeLogBackend({ profile: testerProfile, entries: foods.map((food) => makeEntry(food, 100)) });
     await openAddFood("Lunch");
 
     await screen.findByRole("button", { name: "Add Food 22, 100 g, 100 kcal again" });
-    expect(recentFoodButtons()).toHaveLength(20);
+    expect(queryRecentFoodButtons()).toHaveLength(20);
     expect(screen.queryByRole("button", { name: /^Add Food 2, / })).toBeNull();
   });
 
   it("hides Recent while the search field has text", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [entry(oats, 80)], foods: [chickenBreast] });
+    fakeLogBackend({ profile: testerProfile, entries: [makeEntry(oats, 80)], foods: [chickenBreast] });
     const user = await openAddFood("Lunch");
     await screen.findByRole("button", { name: /^Add Oats/ });
 
@@ -129,7 +130,7 @@ describe("Recent foods in Add food", () => {
 
     await screen.findByRole("button", { name: /^Chicken breast/ });
     expect(screen.queryByText("Recent")).toBeNull();
-    expect(recentFoodButtons()).toHaveLength(0);
+    expect(queryRecentFoodButtons()).toHaveLength(0);
   });
 
   it("adds a recent food in one tap with its last amount to the meal Add food was opened for, and goes back to Today", async () => {
@@ -150,13 +151,18 @@ describe("Recent foods in Add food", () => {
     expect(backend.requests.some(({ path }) => path.startsWith("/foods/"))).toBe(false);
   });
 
-  it("adds it to the day Add food was opened for", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [entry(chickenBreast, 150)] });
+  it("adds it to the day Add food was opened for, and goes back to Today", async () => {
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [makeEntry(chickenBreast, 150)] });
     const user = userEvent.setup();
-    await renderRouter("./app", { initialUrl: "/add-food?meal=dinner&date=2026-12-20" });
+    await renderRouter("./app", { initialUrl: "/" });
+    await screen.findByRole("button", { name: "Add food to Dinner" });
+    // Today can't open a past day yet, so Add food is opened over it for one.
+    await act(async () => router.push({ pathname: "/add-food", params: { meal: "dinner", date: "2026-12-20" } }));
 
     await user.press(await screen.findByRole("button", { name: "Add Chicken breast, 150 g, 240 kcal again" }));
 
+    expect(await screen.findByRole("button", { name: "Add food to Dinner" })).toBeVisible();
+    expect(screen.queryByRole("header", { name: "Add to Dinner" })).toBeNull();
     expect(backend.requests.filter(({ method }) => method === "POST")).toMatchObject([
       { path: "/log/entries", body: { date: "2026-12-20", meal: "dinner", food: chickenBreast, unit: "grams", quantity: 150 } },
     ]);
