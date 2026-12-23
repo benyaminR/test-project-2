@@ -196,6 +196,17 @@ describe("Nutrients", () => {
     expect(within(await nutrientCard("Vitamin D")).getByText("0 / 20 µg")).toBeVisible();
   });
 
+  it("says when the daily goals can't be loaded, and loads them again on Try again", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [trailMixForSnacks(100)], goalsFailures: 1 });
+    const user = await openNutrients();
+
+    expect(await screen.findByText("Your daily goals couldn't be loaded.")).toBeVisible();
+    await user.press(screen.getByRole("button", { name: "Try again" }));
+
+    expect(within(await nutrientCard("Saturated fat")).getByText("14 / 23 g")).toBeVisible();
+    expect(screen.queryByText("Your daily goals couldn't be loaded.")).toBeNull();
+  });
+
   it("says some foods don't list every nutrient", async () => {
     fakeLogBackend({ profile: testerProfile });
 

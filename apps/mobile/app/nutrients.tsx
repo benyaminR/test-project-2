@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -62,23 +62,34 @@ function formatNutrientAmount(value: number): string {
   return value < 10 ? formatDecimal(value) : formatWholeNumber(value);
 }
 
-// The calorie target in force, which the saturated fat limit is a share of; null until read.
-function useCalorieTarget(): number | null {
+type CalorieTargetLoad = { status: "loading" } | { status: "loaded"; calorieTarget: number } | { status: "failed" };
+
+// The calorie target in force, which the saturated fat limit is a share of.
+function useCalorieTarget(): { calorieTargetLoad: CalorieTargetLoad; reloadCalorieTarget: () => void } {
   const { requestWithSession } = useSession();
-  const [calorieTarget, setCalorieTarget] = useState<number | null>(null);
+  const [calorieTargetLoad, setCalorieTargetLoad] = useState<CalorieTargetLoad>({ status: "loading" });
+  // Counts the reloads, so each one reads the goals again.
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let isCurrent = true;
-    requestWithSession("/goals").then(
-      (body) => isCurrent && setCalorieTarget(goalsResponseSchema.parse(body).calories.value),
-      () => undefined,
-    );
+    requestWithSession("/goals")
+      .then((body) => goalsResponseSchema.parse(body).calories.value)
+      .then(
+        (calorieTarget) => isCurrent && setCalorieTargetLoad({ status: "loaded", calorieTarget }),
+        () => isCurrent && setCalorieTargetLoad({ status: "failed" }),
+      );
     return () => {
       isCurrent = false;
     };
-  }, [requestWithSession]);
+  }, [requestWithSession, reloadCount]);
 
-  return calorieTarget;
+  const reloadCalorieTarget = useCallback(() => {
+    setCalorieTargetLoad({ status: "loading" });
+    setReloadCount((count) => count + 1);
+  }, []);
+
+  return { calorieTargetLoad, reloadCalorieTarget };
 }
 
 export default function NutrientsScreen() {
@@ -88,12 +99,19 @@ export default function NutrientsScreen() {
   const date = parsedDate.success ? parsedDate.data : getLocalDate(new Date());
   const { load, reload } = useDayLog(date);
   const { profileState } = useProfile();
-  const calorieTarget = useCalorieTarget();
+  const { calorieTargetLoad, reloadCalorieTarget } = useCalorieTarget();
+  const isFailed = load.status === "failed" || calorieTargetLoad.status === "failed";
 
   const dailyValues =
-    profileState.status === "ready" && calorieTarget !== null
-      ? getDailyValues({ sex: profileState.profile.sex, age: profileState.profile.age, calorieTarget })
+    profileState.status === "ready" && calorieTargetLoad.status === "loaded"
+      ? getDailyValues({ sex: profileState.profile.sex, age: profileState.profile.age, calorieTarget: calorieTargetLoad.calorieTarget })
       : null;
+
+  // Reads again only what could not be read.
+  function retry() {
+    if (load.status === "failed") reload();
+    if (calorieTargetLoad.status === "failed") reloadCalorieTarget();
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
@@ -108,12 +126,12 @@ export default function NutrientsScreen() {
           Nutrients
         </Text>
         <Text style={styles.subtitle}>{formatDayLabel(date)} · eaten / daily value</Text>
-        {load.status === "failed" && (
+        {isFailed && (
           <View style={styles.failed}>
             <Text style={styles.failedText} accessibilityRole="alert">
-              {"Your log couldn't be loaded."}
+              {load.status === "failed" ? "Your log couldn't be loaded." : "Your daily goals couldn't be loaded."}
             </Text>
-            <Pressable accessibilityRole="button" onPress={reload} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={retry} hitSlop={8}>
               <Text style={styles.tryAgain}>Try again</Text>
             </Pressable>
           </View>
@@ -127,7 +145,7 @@ export default function NutrientsScreen() {
             <NutrientGrid nutrients={intakeNutrients} totals={load.dayLog.totals} dailyValues={dailyValues} isLimit={false} />
           </>
         ) : (
-          load.status !== "failed" && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />
+          !isFailed && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />
         )}
         <Footnote>{"Some foods don't list every nutrient."}</Footnote>
       </ScrollView>
