@@ -42,6 +42,7 @@ export default function TodayScreen() {
       }
     >
       {goals !== null && load.status === "loaded" && <TodayDashboard goals={goals} totals={load.dayLog.totals} />}
+      <NutrientsLink date={date} />
       <Text style={styles.sectionTitle}>Meals</Text>
       {load.status === "loading" && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />}
       {load.status === "failed" && (
@@ -64,6 +65,25 @@ export default function TodayScreen() {
         />
       ))}
     </TabScreen>
+  );
+}
+
+// Opens the Nutrients screen for the day shown.
+function NutrientsLink({ date }: { date: string }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Nutrients"
+      onPress={() => router.push({ pathname: "/nutrients", params: { date } })}
+      style={({ pressed }) => [styles.nutrientsCard, pressed && styles.pressed]}
+    >
+      <Text style={styles.nutrientsTitle}>Nutrients</Text>
+      <View style={styles.nutrientsLink}>
+        <Text style={styles.nutrientsLinkLabel}>See all 16</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -157,6 +177,33 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     color: colors.text,
+  },
+  nutrientsCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: colors.card,
+    ...cardShadow,
+  },
+  nutrientsTitle: {
+    fontSize: 17,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  nutrientsLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  nutrientsLinkLabel: {
+    fontSize: 15,
+    color: colors.accent,
   },
   sectionTitle: {
     fontSize: 20,

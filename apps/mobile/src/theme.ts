@@ -19,6 +19,10 @@ export const colors = {
   roseSoft: "#FCE7E8",
   orange: "#F2700F",
   orangeSoft: "#FEEBDC",
+  orangeText: "#B4520A",
+  orangeLine: "#FBD3B2",
+  orangeWash: "#FFF8F2",
+  limitBar: "#8B8A86",
   fill: "#F0EFEB",
   fillStrong: "#E8E7E2",
 };

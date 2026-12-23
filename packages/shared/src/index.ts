@@ -6,3 +6,4 @@ export * from "./units";
 export * from "./food";
 export * from "./meal";
 export * from "./log";
+export * from "./daily-values";

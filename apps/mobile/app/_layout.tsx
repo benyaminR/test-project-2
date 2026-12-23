@@ -50,6 +50,7 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="add-food" options={{ presentation: "modal" }} />
         <Stack.Screen name="edit-entry" options={{ presentation: "modal" }} />
+        <Stack.Screen name="nutrients" />
         <Stack.Screen name="change-password" />
         <Stack.Screen name="profile" />
         <Stack.Screen name="daily-goals" />

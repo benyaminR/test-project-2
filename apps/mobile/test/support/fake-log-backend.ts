@@ -50,12 +50,16 @@ export function fakeLogBackend({
   profile,
   entries: startEntries = [],
   foods = [],
+  goalsFailures = 0,
 }: {
   profile: Profile;
   entries?: Omit<LogEntry, "id" | "nutrients">[];
   foods?: Food[];
+  // How many reads of the goals fail before they answer.
+  goalsFailures?: number;
 }) {
   let nextId = 1;
+  let goalsFailuresLeft = goalsFailures;
   const entries: LogEntry[] = [];
 
   function addEntry(entry: Omit<LogEntry, "id" | "nutrients">): LogEntry {
@@ -70,6 +74,10 @@ export function fakeLogBackend({
     const url = new URL(request.url);
     const route = `${request.method} ${url.pathname}`;
     if (route === "GET /profile") return { status: 200, body: profile };
+    if (route === "GET /goals" && goalsFailuresLeft > 0) {
+      goalsFailuresLeft -= 1;
+      return { status: 500 };
+    }
     if (route === "GET /goals") return { status: 200, body: calculateGoals(profile, noGoalOverrides) };
     if (route === "GET /foods/search") return { status: 200, body: { foods } };
     if (request.method === "GET" && url.pathname.startsWith("/foods/")) {
