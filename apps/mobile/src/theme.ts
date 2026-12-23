@@ -3,10 +3,20 @@ export const colors = {
   card: "#FFFFFF",
   text: "#1C1B1A",
   textSecondary: "#75736E",
+  textTertiary: "#A9A7A1",
+  line: "rgba(28, 25, 23, 0.08)",
   accent: "#5B5BD6",
+  accentSoft: "#EEEEFB",
   teal: "#12A594",
   tealSoft: "#E3F5F2",
   rose: "#E5484D",
   roseSoft: "#FCE7E8",
   fill: "#F0EFEB",
+};
+
+export const cardShadow = {
+  shadowColor: colors.text,
+  shadowOpacity: 0.05,
+  shadowRadius: 12,
+  shadowOffset: { width: 0, height: 4 },
 };

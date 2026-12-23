@@ -17,6 +17,7 @@ Run from the repo root.
 - `npm run typecheck` / `npm run lint` / `npm test`: one step of the gate.
 - `npm test -w apps/api` (or `-w apps/mobile`, `-w packages/shared`): one workspace's tests.
 - `npm run dev -w apps/api`: the backend on `PORT` (default 3000), reloading on change.
+- `npm run seed -w apps/api`: reset the database at `DATABASE_PATH` and create the test accounts of `.project-flow/test-setup.md`, through the routes (`src/seed.ts`).
 - `cd apps/mobile && npx expo start`: the app. It calls the backend at `EXPO_PUBLIC_API_URL` (default `http://localhost:3000`).
 - Add an Expo package with `cd apps/mobile && npx expo install <package>`, never plain `npm install`, so versions fit the SDK.
 
