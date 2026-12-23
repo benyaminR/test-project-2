@@ -2,6 +2,7 @@ import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen } from "expo-router/testing-library";
 import { type Profile, calculateGoals, noGoalOverrides } from "@plate/shared";
 import { type FakeRequest, fakeBackend } from "./support/fake-backend";
+import { emptyDayLog } from "./support/fake-log-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -20,15 +21,20 @@ const testerProfile: Profile = {
   units: "metric",
 };
 
-function isProfileRead(request: FakeRequest): boolean {
-  return request.method === "GET" && (request.path === "/profile" || request.path === "/goals");
+// What the app reads on its own once logged in: the profile, the goals and Today's log.
+function isBackgroundRead(request: FakeRequest): boolean {
+  return (
+    request.method === "GET" &&
+    (request.path === "/profile" || request.path === "/goals" || request.path.startsWith("/log?"))
+  );
 }
 
 // A backend whose account has its profile set up, so the app goes on to Today; every other request
 // gets `answer`.
 function fakeSetUpBackend(answer: (request: FakeRequest) => { status: number; body?: unknown }) {
   return fakeBackend((request) => {
-    if (!isProfileRead(request)) return answer(request);
+    if (!isBackgroundRead(request)) return answer(request);
+    if (request.path.startsWith("/log?")) return { status: 200, body: emptyDayLog(new URL(request.url).searchParams.get("date")) };
     return { status: 200, body: request.path === "/profile" ? testerProfile : calculateGoals(testerProfile, noGoalOverrides) };
   });
 }
@@ -68,7 +74,7 @@ describe("changing the password", () => {
     await fillIn(user, "testpass123", "newpass456", "newpass456");
 
     expect(await screen.findByRole("header", { name: "Settings" })).toBeVisible();
-    expect(requests.filter((request) => !isProfileRead(request))).toEqual([
+    expect(requests.filter((request) => !isBackgroundRead(request))).toEqual([
       expect.objectContaining<Partial<FakeRequest>>({
         method: "PUT",
         path: "/me/password",
@@ -97,7 +103,7 @@ describe("changing the password", () => {
     await fillIn(user, "testpass123", "1234567", "1234567");
 
     expect(await screen.findByText("At least 8 characters.")).toBeVisible();
-    expect(requests.filter((request) => !isProfileRead(request))).toEqual([]);
+    expect(requests.filter((request) => !isBackgroundRead(request))).toEqual([]);
   });
 
   it("asks for the same new password twice, without calling the backend", async () => {
@@ -107,7 +113,7 @@ describe("changing the password", () => {
     await fillIn(user, "testpass123", "newpass456", "newpass789");
 
     expect(await screen.findByText("Passwords don't match.")).toBeVisible();
-    expect(requests.filter((request) => !isProfileRead(request))).toEqual([]);
+    expect(requests.filter((request) => !isBackgroundRead(request))).toEqual([]);
   });
 });
 
@@ -127,7 +133,7 @@ describe("deleting the account", () => {
     await confirmDelete("testpass123");
 
     expect(await screen.findByRole("button", { name: "Create account" })).toBeVisible();
-    expect(requests.filter((request) => !isProfileRead(request))).toEqual([
+    expect(requests.filter((request) => !isBackgroundRead(request))).toEqual([
       expect.objectContaining<Partial<FakeRequest>>({
         method: "DELETE",
         path: "/me",
@@ -155,7 +161,7 @@ describe("deleting the account", () => {
     await user.press(await screen.findByRole("button", { name: "Cancel" }));
 
     expect(screen.queryByText("Delete account?")).toBeNull();
-    expect(requests.filter((request) => !isProfileRead(request))).toEqual([]);
+    expect(requests.filter((request) => !isBackgroundRead(request))).toEqual([]);
     expect(secureStoreItems.has("session")).toBe(true);
   });
 });

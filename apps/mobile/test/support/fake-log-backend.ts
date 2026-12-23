@@ -1,0 +1,112 @@
+import {
+  type Food,
+  type LogEntry,
+  type LogEntryChange,
+  type NewLogEntry,
+  type Nutrients,
+  type Profile,
+  calculateEntryGrams,
+  calculateGoals,
+  mealSchema,
+  noGoalOverrides,
+  scaleNutrients,
+  sumNutrients,
+} from "@plate/shared";
+import { type FakeRequest, fakeBackend } from "./fake-backend";
+
+export const noNutrients: Nutrients = {
+  kcal: 0,
+  protein: 0,
+  carbs: 0,
+  fat: 0,
+  fiber: 0,
+  sugar: 0,
+  saturatedFat: 0,
+  sodium: 0,
+  potassium: 0,
+  calcium: 0,
+  iron: 0,
+  magnesium: 0,
+  zinc: 0,
+  vitaminA: 0,
+  vitaminC: 0,
+  vitaminD: 0,
+  vitaminE: 0,
+  vitaminK: 0,
+  vitaminB12: 0,
+  folate: 0,
+};
+
+type Answer = { status: number; body?: unknown };
+
+// What `GET /log?date=` answers for a day with nothing logged.
+export function emptyDayLog(date: string | null) {
+  return { date, meals: mealSchema.options.map((meal) => ({ meal, entries: [], totals: noNutrients })), totals: noNutrients };
+}
+
+// A backend holding one account with its profile and its log, answering the log routes as the
+// real ones do; USDA search answers `foods`, and details give each food by its id.
+export function fakeLogBackend({
+  profile,
+  entries: startEntries = [],
+  foods = [],
+}: {
+  profile: Profile;
+  entries?: Omit<LogEntry, "id" | "nutrients">[];
+  foods?: Food[];
+}) {
+  let nextId = 1;
+  const entries: LogEntry[] = [];
+
+  function addEntry(entry: Omit<LogEntry, "id" | "nutrients">): LogEntry {
+    const added = { ...entry, id: nextId++, nutrients: scaleNutrients(entry.food.nutrientsPerGram, entry.grams) };
+    entries.push(added);
+    return added;
+  }
+
+  for (const entry of startEntries) addEntry(entry);
+
+  const requests = fakeBackend((request: FakeRequest): Answer => {
+    const url = new URL(request.url);
+    const route = `${request.method} ${url.pathname}`;
+    if (route === "GET /profile") return { status: 200, body: profile };
+    if (route === "GET /goals") return { status: 200, body: calculateGoals(profile, noGoalOverrides) };
+    if (route === "GET /foods/search") return { status: 200, body: { foods } };
+    if (request.method === "GET" && url.pathname.startsWith("/foods/")) {
+      const food = foods.find(({ fdcId }) => `/foods/${fdcId}` === url.pathname);
+      return food ? { status: 200, body: food } : { status: 404, body: { error: "food_not_found" } };
+    }
+    if (route === "GET /log") {
+      const date = url.searchParams.get("date");
+      const dayEntries = entries.filter((entry) => entry.date === date);
+      const meals = mealSchema.options.map((meal) => {
+        const mealEntries = dayEntries.filter((entry) => entry.meal === meal);
+        return { meal, entries: mealEntries, totals: sumNutrients(mealEntries.map((entry) => entry.nutrients)) };
+      });
+      return { status: 200, body: { date, meals, totals: sumNutrients(dayEntries.map((entry) => entry.nutrients)) } };
+    }
+    if (route === "POST /log/entries") {
+      const { food, unit, quantity, ...rest } = request.body as NewLogEntry;
+      const grams = calculateEntryGrams(unit, quantity, food.serving);
+      if (grams === null) return { status: 400, body: { error: "invalid_entry" } };
+      return { status: 201, body: addEntry({ ...rest, food, unit, quantity, grams }) };
+    }
+    const entryIndex = entries.findIndex(({ id }) => `/log/entries/${id}` === url.pathname);
+    const entry = entries[entryIndex];
+    if (request.method === "PATCH" && entry !== undefined) {
+      const { meal = entry.meal, unit = entry.unit, quantity = entry.quantity } = request.body as LogEntryChange;
+      const grams = calculateEntryGrams(unit, quantity, entry.food.serving);
+      if (grams === null) return { status: 400, body: { error: "invalid_entry" } };
+      const changed = { ...entry, meal, unit, quantity, grams, nutrients: scaleNutrients(entry.food.nutrientsPerGram, grams) };
+      entries[entryIndex] = changed;
+      return { status: 200, body: changed };
+    }
+    if (request.method === "DELETE" && entry !== undefined) {
+      entries.splice(entryIndex, 1);
+      return { status: 204 };
+    }
+    return { status: 404, body: { error: "entry_not_found" } };
+  });
+
+  return { requests, entries };
+}

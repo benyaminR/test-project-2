@@ -4,6 +4,7 @@ import { registerAuth } from "./auth";
 import type { AppDatabase } from "./database";
 import { registerProfile } from "./profile";
 import { registerFoods } from "./foods";
+import { registerLog } from "./log";
 import type { UsdaClient } from "./usda-client";
 
 export interface AppDependencies {
@@ -21,6 +22,7 @@ export function buildApp({ database, usdaClient }: AppDependencies): FastifyInst
   registerAuth(app, database);
   registerProfile(app, database);
   registerFoods(app, usdaClient);
+  registerLog(app, database);
 
   app.get("/health", async (): Promise<HealthResponse> => healthResponseSchema.parse({ status: "ok" }));
 

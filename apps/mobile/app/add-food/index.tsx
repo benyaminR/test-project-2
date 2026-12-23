@@ -22,7 +22,7 @@ export default function AddFoodScreen() {
   const router = useRouter();
   const closeAddFood = useCloseAddFood();
   const { requestWithSession } = useSession();
-  const params = useLocalSearchParams<{ meal?: string }>();
+  const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const meal = mealSchema.safeParse(params.meal);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<FoodSearch>({ status: "idle" });
@@ -57,7 +57,11 @@ export default function AddFoodScreen() {
   function openFood(food: Food) {
     router.push({
       pathname: "/add-food/[fdcId]",
-      params: { fdcId: String(food.fdcId), ...(meal.success && { meal: meal.data }) },
+      params: {
+        fdcId: String(food.fdcId),
+        ...(meal.success && { meal: meal.data }),
+        ...(params.date !== undefined && { date: params.date }),
+      },
     });
   }
 

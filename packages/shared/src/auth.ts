@@ -58,6 +58,9 @@ export const errorCodeSchema = z.enum([
   "missing_query",
   "food_not_found",
   "food_search_unavailable",
+  "invalid_date",
+  "invalid_entry",
+  "entry_not_found",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;

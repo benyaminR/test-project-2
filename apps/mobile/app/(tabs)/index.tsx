@@ -1,9 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
-import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { type Meal, mealSchema } from "@plate/shared";
+import { type ComponentProps, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { type LogEntry, type Meal, type MealLog, type Units, localDate, mealSchema } from "@plate/shared";
+import { formatDayLabel } from "../../src/dates";
+import { useDayLog } from "../../src/day-log";
+import { formatAmount, formatKcal } from "../../src/food-amounts";
 import { mealNames } from "../../src/meals";
+import { useProfile } from "../../src/profile";
 import { TabScreen } from "../../src/tab-screen";
 import { cardShadow, colors } from "../../src/theme";
 
@@ -17,36 +21,125 @@ const mealLooks: Record<Meal, { icon: IconName; color: string; background: strin
 };
 
 export default function TodayScreen() {
-  const router = useRouter();
+  // The device's local date when Today opened.
+  const [date] = useState(() => localDate(new Date()));
+  const { load, reload } = useDayLog(date);
+  const { profileState } = useProfile();
+  const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
 
   return (
-    <TabScreen title="Today">
+    <TabScreen
+      title="Today"
+      titleAccessory={
+        <View style={styles.datePill}>
+          <Ionicons name="calendar-outline" size={16} color={colors.textSecondary} />
+          <Text style={styles.dateText}>{formatDayLabel(date)}</Text>
+        </View>
+      }
+    >
       <Text style={styles.sectionTitle}>Meals</Text>
-      {mealSchema.options.map((meal) => (
-        <View key={meal} style={styles.mealCard}>
-          <View style={[styles.mealIcon, { backgroundColor: mealLooks[meal].background }]}>
-            <Ionicons name={mealLooks[meal].icon} size={20} color={mealLooks[meal].color} />
-          </View>
-          <View style={styles.mealText}>
-            <Text style={styles.mealName}>{mealNames[meal]}</Text>
-            <Text style={styles.mealSummary}>Nothing logged yet</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Add food to ${mealNames[meal]}`}
-            onPress={() => router.push({ pathname: "/add-food", params: { meal } })}
-            hitSlop={6}
-            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-          >
-            <Ionicons name="add" size={20} color={colors.accent} />
+      {load.status === "loading" && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />}
+      {load.status === "failed" && (
+        <View style={styles.failed}>
+          <Text style={styles.failedText} accessibilityRole="alert">
+            {"Your log couldn't be loaded."}
+          </Text>
+          <Pressable accessibilityRole="button" onPress={reload} hitSlop={8}>
+            <Text style={styles.tryAgain}>Try again</Text>
           </Pressable>
         </View>
+      )}
+      {mealSchema.options.map((meal) => (
+        <MealCard
+          key={meal}
+          meal={meal}
+          date={date}
+          units={units}
+          mealLog={load.status === "loaded" ? load.dayLog.meals.find((each) => each.meal === meal) : undefined}
+        />
       ))}
     </TabScreen>
   );
 }
 
+// One meal: its kcal subtotal, its entries and its Add food button.
+function MealCard({ meal, date, units, mealLog }: { meal: Meal; date: string; units: Units; mealLog: MealLog | undefined }) {
+  const router = useRouter();
+  const entries = mealLog?.entries ?? [];
+
+  return (
+    <View style={styles.mealCard} accessibilityLabel={`${mealNames[meal]} meal`}>
+      <View style={styles.mealHead}>
+        <View style={[styles.mealIcon, { backgroundColor: mealLooks[meal].background }]}>
+          <Ionicons name={mealLooks[meal].icon} size={20} color={mealLooks[meal].color} />
+        </View>
+        <View style={styles.mealText}>
+          <Text style={styles.mealName}>{mealNames[meal]}</Text>
+          <Text style={styles.mealSummary}>
+            {mealLog === undefined ? " " : entries.length === 0 ? "Nothing logged yet" : `${formatKcal(mealLog.totals.kcal)} kcal`}
+          </Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Add food to ${mealNames[meal]}`}
+          onPress={() => router.push({ pathname: "/add-food", params: { meal, date } })}
+          hitSlop={6}
+          style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+        >
+          <Ionicons name="add" size={20} color={colors.accent} />
+        </Pressable>
+      </View>
+      {entries.map((entry) => (
+        <EntryRow
+          key={entry.id}
+          entry={entry}
+          units={units}
+          onPress={() => router.push({ pathname: "/edit-entry", params: { id: String(entry.id), date } })}
+        />
+      ))}
+      {entries.length > 0 && <View style={styles.lastPad} />}
+    </View>
+  );
+}
+
+function EntryRow({ entry, units, onPress }: { entry: LogEntry; units: Units; onPress: () => void }) {
+  const amount = formatAmount({ ...entry, serving: entry.food.serving }, units);
+  const kcal = formatKcal(entry.nutrients.kcal);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${entry.food.name}, ${amount}, ${kcal} kcal`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.entry, pressed && styles.entryPressed]}
+    >
+      <View style={styles.entryMain}>
+        <Text style={styles.entryName} numberOfLines={1}>
+          {entry.food.name}
+        </Text>
+        <Text style={styles.entryAmount}>{amount}</Text>
+      </View>
+      <Text style={styles.entryKcal}>{kcal}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  datePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    backgroundColor: colors.card,
+    ...cardShadow,
+  },
+  dateText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.text,
+  },
   sectionTitle: {
     fontSize: 20,
     fontWeight: "700",
@@ -55,18 +148,41 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginBottom: 10,
   },
-  mealCard: {
+  loading: {
+    marginBottom: 12,
+  },
+  failed: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
+    marginHorizontal: 20,
+    marginBottom: 12,
+  },
+  failedText: {
+    flex: 1,
+    fontSize: 15,
+    color: colors.rose,
+  },
+  tryAgain: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.accent,
+  },
+  mealCard: {
     marginHorizontal: 16,
     marginBottom: 12,
-    paddingVertical: 14,
-    paddingLeft: 16,
-    paddingRight: 14,
     borderRadius: 20,
     backgroundColor: colors.card,
     ...cardShadow,
+  },
+  mealHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 14,
+    paddingLeft: 16,
+    paddingRight: 14,
   },
   mealIcon: {
     width: 36,
@@ -87,6 +203,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 1,
+    fontVariant: ["tabular-nums"],
   },
   addButton: {
     width: 36,
@@ -98,5 +215,41 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.7,
+  },
+  entry: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginLeft: 64,
+    paddingVertical: 10,
+    paddingRight: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+  },
+  entryPressed: {
+    backgroundColor: colors.fill,
+  },
+  entryMain: {
+    flex: 1,
+    minWidth: 0,
+  },
+  entryName: {
+    fontSize: 15,
+    fontWeight: "500",
+    color: colors.text,
+  },
+  entryAmount: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    marginTop: 1,
+  },
+  entryKcal: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.text,
+    fontVariant: ["tabular-nums"],
+  },
+  lastPad: {
+    height: 6,
   },
 });
