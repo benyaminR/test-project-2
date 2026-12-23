@@ -52,6 +52,23 @@ export const logEntrySchema = z.object({
 
 export type LogEntry = z.infer<typeof logEntrySchema>;
 
+// A food the user logged lately, with the amount of its last entry, to log again in one tap.
+export const recentFoodSchema = z.object({
+  food: foodSchema,
+  unit: entryUnitSchema,
+  quantity: z.number().positive(),
+  grams: z.number().positive(),
+});
+
+export type RecentFood = z.infer<typeof recentFoodSchema>;
+
+// What `GET /recent-foods` answers: the last 20 different foods logged, newest first.
+export const recentFoodsResponseSchema = z.object({
+  foods: z.array(recentFoodSchema),
+});
+
+export type RecentFoodsResponse = z.infer<typeof recentFoodsResponseSchema>;
+
 // One meal of a day: its entries, oldest first, and their totals.
 export const mealLogSchema = z.object({
   meal: mealSchema,

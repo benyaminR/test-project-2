@@ -45,7 +45,7 @@ export function createEmptyDayLog(date: string | null) {
 }
 
 // A backend holding one account with its profile and its log, answering the log routes as the
-// real ones do; USDA search answers `foods`, and details give each food by its id.
+// real ones do (Recent foods from the entries, newest first); USDA search answers `foods`, and details give each food by its id.
 export function fakeLogBackend({
   profile,
   entries: startEntries = [],
@@ -84,6 +84,12 @@ export function fakeLogBackend({
         return { meal, entries: mealEntries, totals: sumNutrients(mealEntries.map((entry) => entry.nutrients)) };
       });
       return { status: 200, body: { date, meals, totals: sumNutrients(dayEntries.map((entry) => entry.nutrients)) } };
+    }
+    if (route === "GET /recent-foods") {
+      const newestFirst = [...entries].sort((first, second) => second.id - first.id);
+      const recent = newestFirst.filter((entry, index) => newestFirst.findIndex(({ food }) => food.fdcId === entry.food.fdcId) === index);
+      const recentFoods = recent.slice(0, 20).map(({ food, unit, quantity, grams }) => ({ food, unit, quantity, grams }));
+      return { status: 200, body: { foods: recentFoods } };
     }
     if (route === "POST /log/entries") {
       const { food, unit, quantity, ...rest } = request.body as NewLogEntry;
