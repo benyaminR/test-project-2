@@ -3,12 +3,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type Food, foodSchema } from "@plate/shared";
+import { ApiError } from "../../src/api";
 import { SearchUnavailable, SheetButton, SheetHeader, useCloseAddFood } from "../../src/add-food-sheet";
 import { formatGrams, formatKcal, scaleNutrientsToBasis, getNutritionBasis } from "../../src/food-amounts";
 import { useSession } from "../../src/session";
 import { cardShadow, colors } from "../../src/theme";
 
-type FoodLoad = { status: "loading" } | { status: "loaded"; food: Food } | { status: "failed" };
+// "missing" is a food USDA doesn't have, which no Try again can bring back; "failed" is any other failure.
+type FoodLoad = { status: "loading" } | { status: "loaded"; food: Food } | { status: "missing" } | { status: "failed" };
 
 // A food found in the search: its name, brand, and calories and macros per serving or per 100 g.
 export default function FoodScreen() {
@@ -27,7 +29,9 @@ export default function FoodScreen() {
       .then((answer) => foodSchema.parse(answer))
       .then(
         (food) => isCurrent && setLoad({ status: "loaded", food }),
-        () => isCurrent && setLoad({ status: "failed" }),
+        (error: unknown) =>
+          isCurrent &&
+          setLoad({ status: error instanceof ApiError && error.status === 404 ? "missing" : "failed" }),
       );
     return () => {
       isCurrent = false;
@@ -47,6 +51,11 @@ export default function FoodScreen() {
         right={<SheetButton label="Cancel" onPress={closeAddFood} />}
       />
       {load.status === "loading" && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />}
+      {load.status === "missing" && (
+        <Text style={styles.missing} accessibilityRole="alert">
+          {"This food isn't in USDA FoodData Central."}
+        </Text>
+      )}
       {load.status === "failed" && <SearchUnavailable onTryAgain={tryAgain} />}
       {load.status === "loaded" && <FoodNutrition food={load.food} />}
     </View>
@@ -122,6 +131,13 @@ const styles = StyleSheet.create({
   },
   loading: {
     marginTop: 48,
+  },
+  missing: {
+    marginTop: 48,
+    marginHorizontal: 32,
+    fontSize: 15,
+    textAlign: "center",
+    color: colors.textSecondary,
   },
   body: {
     paddingTop: 4,

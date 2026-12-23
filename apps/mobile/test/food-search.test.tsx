@@ -228,4 +228,19 @@ describe("the Food screen", () => {
     expect(await screen.findByRole("header", { name: "Bananas, raw" })).toBeVisible();
     expect(screen.getByLabelText("Calories")).toHaveTextContent("112");
   });
+
+  it("says when USDA doesn't have the food, without offering Try again", async () => {
+    fakeBackend(({ path }) =>
+      path === "/foods/173944"
+        ? { status: 404, body: { error: "food_not_found" } }
+        : { status: 200, body: { foods: [rawBanana] } },
+    );
+    const user = await openAddFood("Breakfast");
+    await search(user, "banana");
+    await user.press(await screen.findByRole("button", { name: /^Bananas, raw/ }));
+
+    expect(await screen.findByText("This food isn't in USDA FoodData Central.")).toBeVisible();
+    expect(screen.queryByText("Food search isn't available right now. Try again.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
 });
