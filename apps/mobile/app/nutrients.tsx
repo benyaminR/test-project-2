@@ -1,0 +1,345 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  type DailyValues,
+  type Micronutrient,
+  type Nutrients,
+  getDailyValues,
+  getLocalDate,
+  goalsResponseSchema,
+  logDateSchema,
+  upperLimitNutrients,
+} from "@plate/shared";
+import { formatDayLabel } from "../src/dates";
+import { useDayLog } from "../src/day-log";
+import { Footnote } from "../src/form-ui";
+import { formatDecimal, formatWholeNumber } from "../src/measurements";
+import { useProfile } from "../src/profile";
+import { useSession } from "../src/session";
+import { cardShadow, colors } from "../src/theme";
+
+const nutrientLooks: Record<Micronutrient, { name: string; unit: string }> = {
+  fiber: { name: "Fiber", unit: "g" },
+  sugar: { name: "Sugar", unit: "g" },
+  saturatedFat: { name: "Saturated fat", unit: "g" },
+  sodium: { name: "Sodium", unit: "mg" },
+  potassium: { name: "Potassium", unit: "mg" },
+  calcium: { name: "Calcium", unit: "mg" },
+  iron: { name: "Iron", unit: "mg" },
+  magnesium: { name: "Magnesium", unit: "mg" },
+  zinc: { name: "Zinc", unit: "mg" },
+  vitaminA: { name: "Vitamin A", unit: "µg" },
+  vitaminC: { name: "Vitamin C", unit: "mg" },
+  vitaminD: { name: "Vitamin D", unit: "µg" },
+  vitaminE: { name: "Vitamin E", unit: "mg" },
+  vitaminK: { name: "Vitamin K", unit: "µg" },
+  vitaminB12: { name: "Vitamin B12", unit: "µg" },
+  folate: { name: "Folate", unit: "µg" },
+};
+
+// The nutrients to get enough of, in the order the screen shows them.
+const intakeNutrients: Micronutrient[] = [
+  "fiber",
+  "potassium",
+  "calcium",
+  "iron",
+  "magnesium",
+  "zinc",
+  "vitaminA",
+  "vitaminC",
+  "vitaminD",
+  "vitaminE",
+  "vitaminK",
+  "vitaminB12",
+  "folate",
+];
+
+// An amount as the screen shows it: one decimal under 10 (9.8, 2.4), else whole with separators (2,560).
+function formatNutrientAmount(value: number): string {
+  return value < 10 ? formatDecimal(value) : formatWholeNumber(value);
+}
+
+// The calorie target in force, which the saturated fat limit is a share of; null until read.
+function useCalorieTarget(): number | null {
+  const { requestWithSession } = useSession();
+  const [calorieTarget, setCalorieTarget] = useState<number | null>(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    requestWithSession("/goals").then(
+      (body) => isCurrent && setCalorieTarget(goalsResponseSchema.parse(body).calories.value),
+      () => undefined,
+    );
+    return () => {
+      isCurrent = false;
+    };
+  }, [requestWithSession]);
+
+  return calorieTarget;
+}
+
+export default function NutrientsScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ date?: string }>();
+  const parsedDate = logDateSchema.safeParse(params.date);
+  const date = parsedDate.success ? parsedDate.data : getLocalDate(new Date());
+  const { load, reload } = useDayLog(date);
+  const { profileState } = useProfile();
+  const calorieTarget = useCalorieTarget();
+
+  const dailyValues =
+    profileState.status === "ready" && calorieTarget !== null
+      ? getDailyValues({ sex: profileState.profile.sex, age: profileState.profile.age, calorieTarget })
+      : null;
+
+  return (
+    <SafeAreaView style={styles.screen} edges={["top"]}>
+      <View style={styles.navBar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Today" onPress={() => router.back()} hitSlop={8} style={styles.navButton}>
+          <Ionicons name="chevron-back" size={24} color={colors.accent} />
+          <Text style={styles.navButtonLabel}>Today</Text>
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title} accessibilityRole="header">
+          Nutrients
+        </Text>
+        <Text style={styles.subtitle}>{formatDayLabel(date)} · eaten / daily value</Text>
+        {load.status === "failed" && (
+          <View style={styles.failed}>
+            <Text style={styles.failedText} accessibilityRole="alert">
+              {"Your log couldn't be loaded."}
+            </Text>
+            <Pressable accessibilityRole="button" onPress={reload} hitSlop={8}>
+              <Text style={styles.tryAgain}>Try again</Text>
+            </Pressable>
+          </View>
+        )}
+        {load.status === "loaded" && dailyValues !== null ? (
+          <>
+            <Text style={styles.sectionTitle}>Limits</Text>
+            <Text style={styles.limitsNote}>Upper limits. Stay under 100%.</Text>
+            <NutrientGrid nutrients={upperLimitNutrients} totals={load.dayLog.totals} dailyValues={dailyValues} isLimit />
+            <Text style={styles.sectionTitle}>Vitamins & minerals</Text>
+            <NutrientGrid nutrients={intakeNutrients} totals={load.dayLog.totals} dailyValues={dailyValues} isLimit={false} />
+          </>
+        ) : (
+          load.status !== "failed" && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />
+        )}
+        <Footnote>{"Some foods don't list every nutrient."}</Footnote>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function NutrientGrid({
+  nutrients,
+  totals,
+  dailyValues,
+  isLimit,
+}: {
+  nutrients: readonly Micronutrient[];
+  totals: Nutrients;
+  dailyValues: DailyValues;
+  isLimit: boolean;
+}) {
+  return (
+    <View style={styles.grid}>
+      {nutrients.map((nutrient) => (
+        <NutrientCard key={nutrient} nutrient={nutrient} eaten={totals[nutrient]} dailyValue={dailyValues[nutrient]} isLimit={isLimit} />
+      ))}
+    </View>
+  );
+}
+
+// One nutrient: the % of its daily value, what was eaten of it, and a bar that stops at full width.
+// An upper limit's card turns orange past 100%; another nutrient's bar turns teal at 100%.
+function NutrientCard({ nutrient, eaten, dailyValue, isLimit }: { nutrient: Micronutrient; eaten: number; dailyValue: number; isLimit: boolean }) {
+  const { name, unit } = nutrientLooks[nutrient];
+  const percent = Math.round((eaten / dailyValue) * 100);
+  const barPercent = Math.min(percent, 100);
+  const isOver = isLimit && percent > 100;
+  const fillColor = isOver ? colors.orange : isLimit ? colors.limitBar : percent >= 100 ? colors.teal : colors.accent;
+
+  return (
+    <View style={[styles.card, isOver && styles.cardOver]} accessibilityLabel={`${name} daily value`}>
+      <View style={styles.cardTop}>
+        <Text style={styles.name} numberOfLines={1}>
+          {name}
+        </Text>
+        {isLimit && (
+          <View style={[styles.tag, isOver && styles.tagOver]}>
+            <Text style={[styles.tagLabel, isOver && styles.tagLabelOver]}>{isOver ? "Over" : "Limit"}</Text>
+          </View>
+        )}
+      </View>
+      <Text style={[styles.percent, isOver && styles.percentOver]}>{`${percent}%`}</Text>
+      <Text style={styles.amount}>{`${formatNutrientAmount(eaten)} / ${formatNutrientAmount(dailyValue)} ${unit}`}</Text>
+      <View style={styles.bar} accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: barPercent }}>
+        <View testID="bar-fill" style={[styles.barFill, { width: `${barPercent}%`, backgroundColor: fillColor }]} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  navBar: {
+    height: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+  },
+  navButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+  },
+  navButtonLabel: {
+    fontSize: 17,
+    color: colors.accent,
+  },
+  content: {
+    paddingBottom: 24,
+  },
+  title: {
+    fontSize: 34,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+    color: colors.text,
+    paddingTop: 6,
+    paddingHorizontal: 20,
+    paddingBottom: 2,
+  },
+  subtitle: {
+    fontSize: 15,
+    color: colors.textSecondary,
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+  },
+  loading: {
+    marginVertical: 16,
+  },
+  failed: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginHorizontal: 20,
+    marginVertical: 12,
+  },
+  failedText: {
+    flex: 1,
+    fontSize: 15,
+    color: colors.rose,
+  },
+  tryAgain: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.accent,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: colors.text,
+    marginTop: 16,
+    marginHorizontal: 20,
+    marginBottom: 10,
+  },
+  limitsNote: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
+    marginTop: -2,
+    marginHorizontal: 20,
+    marginBottom: 10,
+  },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginHorizontal: 16,
+    marginBottom: 6,
+  },
+  card: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    paddingTop: 14,
+    paddingHorizontal: 14,
+    paddingBottom: 13,
+    borderRadius: 18,
+    backgroundColor: colors.card,
+    ...cardShadow,
+  },
+  cardOver: {
+    flexBasis: "100%",
+    backgroundColor: colors.orangeWash,
+    borderWidth: 1.5,
+    borderColor: colors.orangeLine,
+  },
+  cardTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  name: {
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.text,
+  },
+  tag: {
+    paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 6,
+    backgroundColor: colors.fill,
+  },
+  tagOver: {
+    backgroundColor: colors.orangeSoft,
+  },
+  tagLabel: {
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+    color: colors.textSecondary,
+  },
+  tagLabelOver: {
+    color: colors.orangeText,
+  },
+  percent: {
+    marginTop: 8,
+    fontSize: 26,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+    color: colors.text,
+    fontVariant: ["tabular-nums"],
+  },
+  percentOver: {
+    color: colors.orange,
+  },
+  amount: {
+    marginTop: 4,
+    fontSize: 12.5,
+    color: colors.textSecondary,
+    fontVariant: ["tabular-nums"],
+  },
+  bar: {
+    height: 6,
+    marginTop: 10,
+    borderRadius: 3,
+    overflow: "hidden",
+    backgroundColor: colors.fill,
+  },
+  barFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+});
