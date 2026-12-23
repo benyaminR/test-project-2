@@ -5,6 +5,7 @@ import {
   type EntryUnit,
   type LogEntry,
   type Meal,
+  type RecentFoodsResponse,
   calculateEntryGrams,
   logDateSchema,
   logEntryChangeSchema,
@@ -31,6 +32,9 @@ interface LogEntryRow {
   unit: EntryUnit;
   quantity: number;
 }
+
+// How many different foods `GET /recent-foods` gives.
+const recentFoodsLimit = 20;
 
 const logQuerySchema = z.object({ date: logDateSchema });
 const entryParamsSchema = z.object({ id: z.string().regex(/^[1-9]\d{0,15}$/).transform(Number) });
@@ -73,6 +77,14 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
   const updateEntry = database.prepare<[string, number, string, number, number, number], unknown>(
     "UPDATE log_entries SET meal = ?, grams = ?, unit = ?, quantity = ? WHERE id = ? AND user_id = ?",
   );
+  // The last entry of each different food, newest first: a later entry has a higher id.
+  const findRecentEntries = database.prepare<[number, number, number], LogEntryRow>(
+    `SELECT ${entryColumns} FROM log_entries
+     WHERE id IN (SELECT MAX(id) FROM log_entries WHERE user_id = ? GROUP BY fdc_id)
+       AND user_id = ?
+     ORDER BY id DESC
+     LIMIT ?`,
+  );
   const deleteEntry = database.prepare<[number, number], unknown>("DELETE FROM log_entries WHERE id = ? AND user_id = ?");
 
   app.get("/log", async (request, reply) => {
@@ -84,6 +96,15 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
       return { meal, entries: mealEntries, totals: sumNutrients(mealEntries.map((entry) => entry.nutrients)) };
     });
     const body: DayLog = { date: query.data.date, meals, totals: sumNutrients(entries.map((entry) => entry.nutrients)) };
+    return body;
+  });
+
+  app.get("/recent-foods", async (request) => {
+    const foods = findRecentEntries
+      .all(request.userId, request.userId, recentFoodsLimit)
+      .map(toLogEntry)
+      .map(({ food, unit, quantity, grams }) => ({ food, unit, quantity, grams }));
+    const body: RecentFoodsResponse = { foods };
     return body;
   });
 

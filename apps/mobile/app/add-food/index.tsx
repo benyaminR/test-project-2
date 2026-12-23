@@ -2,10 +2,23 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { type Food, foodSearchResponseSchema, mealSchema } from "@plate/shared";
+import {
+  type Food,
+  type Meal,
+  type NewLogEntry,
+  type RecentFood,
+  type Units,
+  foodSearchResponseSchema,
+  getLocalDate,
+  logDateSchema,
+  mealSchema,
+  recentFoodsResponseSchema,
+  scaleNutrients,
+} from "@plate/shared";
 import { SearchUnavailable, SheetButton, SheetHeader, useCloseAddFood } from "../../src/add-food-sheet";
-import { formatKcal, scaleNutrientsToBasis, getNutritionBasis } from "../../src/food-amounts";
+import { formatAmount, formatKcal, scaleNutrientsToBasis, getNutritionBasis } from "../../src/food-amounts";
 import { mealNames } from "../../src/meals";
+import { useProfile } from "../../src/profile";
 import { useSession } from "../../src/session";
 import { cardShadow, colors } from "../../src/theme";
 
@@ -24,6 +37,7 @@ export default function AddFoodScreen() {
   const { requestWithSession } = useSession();
   const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const meal = mealSchema.safeParse(params.meal);
+  const date = logDateSchema.safeParse(params.date);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<FoodSearch>({ status: "idle" });
   // Only the latest search may show its answer, whatever order the answers come in.
@@ -88,6 +102,13 @@ export default function AddFoodScreen() {
         />
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        {query.trim() === "" && (
+          <RecentFoods
+            meal={meal.success ? meal.data : "breakfast"}
+            date={date.success ? date.data : getLocalDate(new Date())}
+            onAdded={closeAddFood}
+          />
+        )}
         {search.status === "searching" && <ActivityIndicator style={styles.searching} color={colors.textSecondary} />}
         {search.status === "failed" && <SearchUnavailable onTryAgain={() => runSearch(search.query)} />}
         {search.status === "found" && search.foods.length === 0 && (
@@ -107,6 +128,110 @@ export default function AddFoodScreen() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+// The foods logged lately, to add again in one tap with their last amount; nothing when there are none.
+function RecentFoods({ meal, date, onAdded }: { meal: Meal; date: string; onAdded: () => void }) {
+  const { requestWithSession } = useSession();
+  const { profileState } = useProfile();
+  const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
+  const [recentFoods, setRecentFoods] = useState<RecentFood[]>([]);
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    requestWithSession("/recent-foods")
+      .then((answer) => recentFoodsResponseSchema.parse(answer))
+      .then(
+        ({ foods }) => isCurrent && setRecentFoods(foods),
+        () => undefined,
+      );
+    return () => {
+      isCurrent = false;
+    };
+  }, [requestWithSession]);
+
+  async function addRecentFood({ food, unit, quantity }: RecentFood) {
+    setIsBusy(true);
+    setError(null);
+    try {
+      const body: NewLogEntry = { date, meal, food, unit, quantity };
+      await requestWithSession("/log/entries", { method: "POST", body });
+      onAdded();
+    } catch {
+      setError("The food couldn't be added. Try again.");
+      setIsBusy(false);
+    }
+  }
+
+  if (recentFoods.length === 0) return null;
+
+  return (
+    <>
+      <Text style={styles.sectionLabel}>Recent</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recentFoods}>
+        {recentFoods.map((recentFood) => (
+          <RecentFoodCard
+            key={recentFood.food.fdcId}
+            recentFood={recentFood}
+            units={units}
+            isDisabled={isBusy}
+            onPress={() => addRecentFood(recentFood)}
+          />
+        ))}
+      </ScrollView>
+      {error !== null && (
+        <Text style={styles.error} accessibilityRole="alert">
+          {error}
+        </Text>
+      )}
+      <Text style={styles.footnote}>Tap a food to add it with the same amount as last time.</Text>
+    </>
+  );
+}
+
+function RecentFoodCard({
+  recentFood,
+  units,
+  isDisabled,
+  onPress,
+}: {
+  recentFood: RecentFood;
+  units: Units;
+  isDisabled: boolean;
+  onPress: () => void;
+}) {
+  const { food, grams } = recentFood;
+  const amount = formatAmount({ ...recentFood, serving: food.serving }, units);
+  const kcal = formatKcal(scaleNutrients(food.nutrientsPerGram, grams).kcal);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Add ${food.name}, ${amount}, ${kcal} kcal again`}
+      accessibilityState={{ disabled: isDisabled }}
+      disabled={isDisabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.recentFood, pressed && styles.pressed]}
+    >
+      <Text style={styles.recentFoodName} numberOfLines={2}>
+        {food.name}
+      </Text>
+      <Text style={styles.recentFoodAmount} numberOfLines={1}>
+        {amount}
+      </Text>
+      <View style={styles.recentFoodFoot}>
+        <Text style={styles.recentFoodKcal}>
+          <Text>{kcal}</Text>
+          <Text style={styles.recentFoodKcalUnit}> kcal</Text>
+        </Text>
+        <View style={styles.recentFoodAdd}>
+          <Ionicons name="add" size={18} color={colors.card} />
+        </View>
+      </View>
+    </Pressable>
   );
 }
 
@@ -162,6 +287,79 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingBottom: 40,
+  },
+  sectionLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: colors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+    marginTop: 20,
+    marginHorizontal: 20,
+    marginBottom: 8,
+  },
+  recentFoods: {
+    gap: 10,
+    paddingTop: 2,
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+  },
+  recentFood: {
+    width: 140,
+    gap: 2,
+    padding: 12,
+    borderRadius: 18,
+    backgroundColor: colors.card,
+    ...cardShadow,
+  },
+  recentFoodName: {
+    fontSize: 15,
+    fontWeight: "600",
+    lineHeight: 19,
+    height: 38,
+    color: colors.text,
+  },
+  recentFoodAmount: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  recentFoodFoot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 8,
+  },
+  recentFoodKcal: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.text,
+    fontVariant: ["tabular-nums"],
+  },
+  recentFoodKcalUnit: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  recentFoodAdd: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accent,
+  },
+  error: {
+    fontSize: 13,
+    color: colors.rose,
+    marginHorizontal: 20,
+  },
+  footnote: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
+    textAlign: "center",
+    marginTop: 6,
+    marginHorizontal: 20,
   },
   searching: {
     marginTop: 32,
