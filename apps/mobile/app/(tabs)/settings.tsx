@@ -1,10 +1,11 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFocusEffect, useRouter } from "expo-router";
-import { type ComponentProps, useCallback, useState } from "react";
+import { useRouter } from "expo-router";
+import { type ComponentProps, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { type Profile, type Units, goalsResponseSchema } from "@plate/shared";
+import type { Profile, Units } from "@plate/shared";
 import { DeleteAccountDialog } from "../../src/delete-account-dialog";
 import { Segmented } from "../../src/form-ui";
+import { useGoals } from "../../src/goals";
 import { formatWeight, formatWholeNumber } from "../../src/measurements";
 import { useProfile } from "../../src/profile";
 import { sexChoices, unitsChoices } from "../../src/profile-choices";
@@ -19,24 +20,8 @@ export default function SettingsScreen() {
   const email = session?.email ?? "";
   const { profileState, saveProfile } = useProfile();
   const profile = profileState.status === "ready" ? profileState.profile : null;
-  const [calorieGoal, setCalorieGoal] = useState<number | null>(null);
-
   // Read again each time Settings shows, so a change made in Profile or Daily goals is seen here.
-  useFocusEffect(
-    useCallback(() => {
-      let isCurrent = true;
-      requestWithSession("/goals").then(
-        (body) => {
-          const parsed = goalsResponseSchema.safeParse(body);
-          if (isCurrent && parsed.success) setCalorieGoal(parsed.data.calories.value);
-        },
-        () => undefined,
-      );
-      return () => {
-        isCurrent = false;
-      };
-    }, [requestWithSession]),
-  );
+  const goals = useGoals();
 
   async function changeUnits(units: Units) {
     if (profile === null || profile.units === units) return;
@@ -80,7 +65,7 @@ export default function SettingsScreen() {
         <SettingsLink
           icon="locate-outline"
           label="Daily goals"
-          value={calorieGoal === null ? "" : `${formatWholeNumber(calorieGoal)} kcal`}
+          value={goals === null ? "" : `${formatWholeNumber(goals.calories.value)} kcal`}
           onPress={() => router.push("/daily-goals")}
         />
         <View style={styles.divider} />

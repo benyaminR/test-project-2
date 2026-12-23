@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Circle, Rect } from "react-native-svg";
+import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import type { GoalsResponse, Nutrients } from "@plate/shared";
 import { formatWholeNumber } from "./measurements";
 import { cardShadow, colors } from "./theme";
@@ -26,13 +26,19 @@ export function TodayDashboard({ goals, totals }: { goals: GoalsResponse; totals
   const isOver = left < 0;
   // The share of the ring drawn; full once the goal is reached.
   const drawn = goal <= 0 || eaten >= goal ? 1 : eaten / goal;
-  const ringColor = isOver ? colors.orange : colors.accent;
+  const ringColor = isOver ? colors.orange : "url(#calorieRing)";
 
   return (
     <View style={styles.card} accessibilityLabel="Today's calories and macros">
       <View style={styles.hero}>
         <View style={styles.ringWrap} accessibilityLabel={isOver ? "Calories over" : "Calories left"}>
           <Svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} style={styles.ring}>
+            <Defs>
+              <LinearGradient id="calorieRing" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor={colors.accentLight} />
+                <Stop offset="1" stopColor={colors.accent} />
+              </LinearGradient>
+            </Defs>
             <Circle
               cx={ringSize / 2}
               cy={ringSize / 2}
@@ -91,13 +97,21 @@ function MacroBar({
   target: number;
 }) {
   const eatenGrams = Math.round(eaten);
-  // Stops at full once the target is reached.
+  const leftGrams = target - eatenGrams;
+  // Stops at full once the target is reached; the percentage shows the true share.
   const share = target <= 0 ? (eatenGrams > 0 ? 1 : 0) : Math.min(1, eatenGrams / target);
 
   return (
     <View accessibilityLabel={label}>
       <View style={styles.macroHead}>
         <Text style={styles.macroName}>{label}</Text>
+        {target > 0 && <Text style={styles.macroPercent}>{`${Math.round((eatenGrams / target) * 100)}%`}</Text>}
+      </View>
+      <View style={styles.macroHead}>
+        <Text style={styles.macroLeft}>
+          {`${formatWholeNumber(Math.abs(leftGrams))} g `}
+          <Text style={styles.macroLeftUnit}>{leftGrams < 0 ? "over" : "left"}</Text>
+        </Text>
         <Text style={styles.macroAmount}>{`${eatenGrams} / ${target} g`}</Text>
       </View>
       <Svg width="100%" height={barHeight}>
@@ -120,7 +134,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 18,
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingTop: 18,
+    paddingBottom: 16,
   },
   ringWrap: {
     width: ringSize,
@@ -134,18 +150,36 @@ const styles = StyleSheet.create({
   },
   macros: {
     flex: 1,
-    gap: 14,
+    gap: 12,
   },
   macroHead: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "baseline",
-    marginBottom: 6,
+    marginBottom: 4,
   },
   macroName: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textSecondary,
+  },
+  macroPercent: {
+    fontSize: 12,
+    fontWeight: "700",
     color: colors.text,
+    fontVariant: ["tabular-nums"],
+  },
+  macroLeft: {
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+    color: colors.text,
+    fontVariant: ["tabular-nums"],
+  },
+  macroLeftUnit: {
+    fontSize: 13,
+    fontWeight: "500",
+    color: colors.textSecondary,
   },
   macroAmount: {
     fontSize: 12,
@@ -156,13 +190,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   big: {
-    fontSize: 30,
+    fontSize: 32,
+    lineHeight: 34,
     fontWeight: "700",
+    letterSpacing: -0.5,
     color: colors.text,
     fontVariant: ["tabular-nums"],
   },
   bigSub: {
+    marginTop: 4,
     fontSize: 13,
+    fontWeight: "500",
     color: colors.textSecondary,
   },
   over: {
@@ -171,13 +209,14 @@ const styles = StyleSheet.create({
   foot: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    marginHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.line,
   },
   footText: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.textSecondary,
     fontVariant: ["tabular-nums"],
   },

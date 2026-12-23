@@ -173,6 +173,21 @@ describe("the Today dashboard", () => {
     expect(within(screen.getByLabelText("Fat")).getByText("11 / 57 g")).toBeVisible();
   });
 
+  it("shows the grams left and the share eaten of each macro", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+
+    await openToday();
+
+    const protein = await screen.findByLabelText("Protein");
+    expect(within(protein).getByText(/^51 g/)).toBeVisible();
+    expect(within(protein).getByText("left")).toBeVisible();
+    expect(within(protein).getByText("53%")).toBeVisible();
+    expect(within(screen.getByLabelText("Carbs")).getByText(/^222 g/)).toBeVisible();
+    expect(within(screen.getByLabelText("Carbs")).getByText("20%")).toBeVisible();
+    expect(within(screen.getByLabelText("Fat")).getByText(/^46 g/)).toBeVisible();
+    expect(within(screen.getByLabelText("Fat")).getByText("19%")).toBeVisible();
+  });
+
   it("shows 0 kcal left at the goal", async () => {
     fakeLogBackend({ profile: testerProfile, entries: [riceForDinner(2046)] });
 
