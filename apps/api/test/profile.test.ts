@@ -3,9 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { noGoalOverrides } from "@plate/shared";
 import { buildApp } from "../src/app";
 import { openDatabase } from "../src/database";
-import type { UsdaClient } from "../src/usda-client";
-
-const fakeUsdaClient: UsdaClient = { apiKey: undefined };
+import { fakeUsdaClient } from "./support/fake-usda-client";
 
 const testerProfile = {
   sex: "female",
@@ -22,7 +20,7 @@ describe("profile and goals routes", () => {
   let headers: { authorization: string };
 
   beforeEach(async () => {
-    app = buildApp({ database: openDatabase(":memory:"), usdaClient: fakeUsdaClient });
+    app = buildApp({ database: openDatabase(":memory:"), usdaClient: fakeUsdaClient() });
     headers = await signUp("tester@example.com");
   });
 

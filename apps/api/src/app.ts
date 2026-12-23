@@ -3,6 +3,7 @@ import { type HealthResponse, healthResponseSchema } from "@plate/shared";
 import { registerAuth } from "./auth";
 import type { AppDatabase } from "./database";
 import { registerProfile } from "./profile";
+import { registerFoods } from "./foods";
 import type { UsdaClient } from "./usda-client";
 
 export interface AppDependencies {
@@ -10,7 +11,7 @@ export interface AppDependencies {
   usdaClient: UsdaClient;
 }
 
-export function buildApp({ database }: AppDependencies): FastifyInstance {
+export function buildApp({ database, usdaClient }: AppDependencies): FastifyInstance {
   const app = Fastify();
 
   app.addHook("onClose", async () => {
@@ -19,6 +20,7 @@ export function buildApp({ database }: AppDependencies): FastifyInstance {
 
   registerAuth(app, database);
   registerProfile(app, database);
+  registerFoods(app, usdaClient);
 
   app.get("/health", async (): Promise<HealthResponse> => healthResponseSchema.parse({ status: "ok" }));
 

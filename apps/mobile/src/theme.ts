@@ -9,11 +9,15 @@ export const colors = {
   accentSoft: "#EEEEFB",
   teal: "#12A594",
   tealSoft: "#E3F5F2",
+  amber: "#E8A317",
+  amberSoft: "#FCF1DC",
+  amberText: "#B97C05",
   rose: "#E5484D",
   roseSoft: "#FCE7E8",
+  orange: "#F2700F",
+  orangeSoft: "#FEEBDC",
   fill: "#F0EFEB",
   fillStrong: "#E8E7E2",
-  amber: "#E8A317",
 };
 
 export const cardShadow = {
