@@ -30,13 +30,13 @@ describe("account routes", () => {
     return (await logIn("tester@example.com", "testpass123")).json().token;
   }
 
-  function bearer(token: string) {
+  function authorizeWith(token: string) {
     return { authorization: `Bearer ${token}` };
   }
 
   function isLoggedIn(token: string) {
     return app
-      .inject({ method: "GET", url: "/profile", headers: bearer(token) })
+      .inject({ method: "GET", url: "/profile", headers: authorizeWith(token) })
       .then((response) => response.statusCode !== 401);
   }
 
@@ -44,13 +44,13 @@ describe("account routes", () => {
     return app.inject({
       method: "PUT",
       url: "/me/password",
-      headers: bearer(token),
+      headers: authorizeWith(token),
       payload: { currentPassword, newPassword },
     });
   }
 
   function deleteAccount(token: string, password: string) {
-    return app.inject({ method: "DELETE", url: "/me", headers: bearer(token), payload: { password } });
+    return app.inject({ method: "DELETE", url: "/me", headers: authorizeWith(token), payload: { password } });
   }
 
   describe("PUT /me/password", () => {
