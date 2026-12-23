@@ -1,8 +1,13 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { type ComponentProps, useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type Profile, type Units, goalsResponseSchema } from "@plate/shared";
 import { DeleteAccountDialog } from "../../src/delete-account-dialog";
+import { Segmented } from "../../src/form-ui";
+import { formatWeight, formatWholeNumber } from "../../src/measurements";
+import { useProfile } from "../../src/profile";
+import { sexChoices, unitsChoices } from "../../src/profile-choices";
 import { useSession } from "../../src/session";
 import { TabScreen } from "../../src/tab-screen";
 import { cardShadow, colors } from "../../src/theme";
@@ -12,6 +17,35 @@ export default function SettingsScreen() {
   const { session, endSession, requestWithSession } = useSession();
   const [isDeleting, setIsDeleting] = useState(false);
   const email = session?.email ?? "";
+  const { profileState, saveProfile } = useProfile();
+  const profile = profileState.status === "ready" ? profileState.profile : null;
+  const [calorieGoal, setCalorieGoal] = useState<number | null>(null);
+
+  // Read again each time Settings shows, so a change made in Profile or Daily goals is seen here.
+  useFocusEffect(
+    useCallback(() => {
+      let isCurrent = true;
+      requestWithSession("/goals").then(
+        (body) => {
+          const parsed = goalsResponseSchema.safeParse(body);
+          if (isCurrent && parsed.success) setCalorieGoal(parsed.data.calories.value);
+        },
+        () => undefined,
+      );
+      return () => {
+        isCurrent = false;
+      };
+    }, [requestWithSession]),
+  );
+
+  async function changeUnits(units: Units) {
+    if (profile === null || profile.units === units) return;
+    try {
+      await saveProfile({ ...profile, units });
+    } catch {
+      // The switch stays on the saved units when the backend can't be reached.
+    }
+  }
 
   async function logOut() {
     try {
@@ -39,6 +73,26 @@ export default function SettingsScreen() {
         </View>
       </View>
 
+      <Text style={styles.sectionLabel}>YOU</Text>
+      <View style={[styles.card, styles.flush]}>
+        <SettingsLink icon="person-outline" label="Profile" value={profile === null ? "" : describeProfile(profile)} onPress={() => router.push("/profile")} />
+        <View style={styles.divider} />
+        <SettingsLink
+          icon="locate-outline"
+          label="Daily goals"
+          value={calorieGoal === null ? "" : `${formatWholeNumber(calorieGoal)} kcal`}
+          onPress={() => router.push("/daily-goals")}
+        />
+        <View style={styles.divider} />
+        <View style={styles.linkRow}>
+          <View style={styles.linkIcon}>
+            <Ionicons name="options-outline" size={18} color={colors.accent} />
+          </View>
+          <Text style={styles.linkLabel}>Units</Text>
+          <Segmented options={unitsChoices} value={profile?.units ?? null} onChange={changeUnits} style={styles.unitsSwitch} />
+        </View>
+      </View>
+
       <Text style={styles.sectionLabel}>Security</Text>
       <View style={[styles.card, styles.flush]}>
         <Pressable
@@ -47,10 +101,10 @@ export default function SettingsScreen() {
           onPress={() => router.push("/change-password")}
           style={styles.linkRow}
         >
-          <View style={styles.rowIcon}>
+          <View style={styles.linkIcon}>
             <Ionicons name="lock-closed-outline" size={18} color={colors.accent} />
           </View>
-          <Text style={styles.rowLabel}>Change password</Text>
+          <Text style={styles.linkLabel}>Change password</Text>
           <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
         </Pressable>
       </View>
@@ -69,6 +123,29 @@ export default function SettingsScreen() {
 
       <Text style={styles.footnote}>Plate 1.0 · Food data from USDA FoodData Central</Text>
     </TabScreen>
+  );
+}
+
+// "Female, 30, 60 kg": the profile in a few words, in the user's units.
+function describeProfile(profile: Profile): string {
+  const sex = sexChoices.find((choice) => choice.value === profile.sex)?.label ?? "";
+  return `${sex}, ${profile.age}, ${formatWeight(profile.weightKg, profile.units)}`;
+}
+
+type IconName = ComponentProps<typeof Ionicons>["name"];
+
+function SettingsLink({ icon, label, value, onPress }: { icon: IconName; label: string; value: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}>
+      <View style={styles.linkIcon}>
+        <Ionicons name={icon} size={18} color={colors.accent} />
+      </View>
+      <Text style={styles.linkLabel}>{label}</Text>
+      <Text style={styles.linkValue} numberOfLines={1}>
+        {value}
+      </Text>
+      <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+    </Pressable>
   );
 }
 
@@ -125,6 +202,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     marginHorizontal: 20,
   },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 60,
+    backgroundColor: colors.line,
+  },
   linkRow: {
     minHeight: 52,
     flexDirection: "row",
@@ -132,18 +214,29 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 16,
   },
-  rowIcon: {
+  pressed: {
+    backgroundColor: colors.fill,
+  },
+  linkIcon: {
     width: 32,
     height: 32,
-    borderRadius: 10,
+    borderRadius: 9,
     backgroundColor: colors.accentSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  rowLabel: {
+  linkLabel: {
     flex: 1,
     fontSize: 17,
     color: colors.text,
+  },
+  linkValue: {
+    flexShrink: 1,
+    fontSize: 17,
+    color: colors.textSecondary,
+  },
+  unitsSwitch: {
+    width: 170,
   },
   logOutCard: {
     marginTop: 22,

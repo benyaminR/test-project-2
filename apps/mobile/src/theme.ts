@@ -12,6 +12,8 @@ export const colors = {
   rose: "#E5484D",
   roseSoft: "#FCE7E8",
   fill: "#F0EFEB",
+  fillStrong: "#E8E7E2",
+  amber: "#E8A317",
 };
 
 export const cardShadow = {

@@ -52,6 +52,9 @@ export const errorCodeSchema = z.enum([
   // The password given to confirm a change on a logged-in account is not the user's.
   "wrong_password",
   "unauthorized",
+  "no_profile",
+  "invalid_profile",
+  "invalid_goals",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
