@@ -24,7 +24,7 @@ const modeOptions = [
   { value: "macros", label: "Macros" },
 ] as const;
 
-function averageOf(days: DaySummary[], pick: (day: DaySummary) => number): number {
+function calculateAverage(days: DaySummary[], pick: (day: DaySummary) => number): number {
   return days.reduce((total, day) => total + pick(day), 0) / Math.max(days.length, 1);
 }
 
@@ -86,11 +86,11 @@ export default function HistoryScreen() {
           <View style={styles.heading}>
             <Text style={styles.average}>
               {mode === "calories"
-                ? `${formatWholeNumber(averageOf(load.days, (day) => day.kcal))} kcal`
+                ? `${formatWholeNumber(calculateAverage(load.days, (day) => day.kcal))} kcal`
                 : `${[
-                    averageOf(load.days, (day) => day.protein),
-                    averageOf(load.days, (day) => day.carbs),
-                    averageOf(load.days, (day) => day.fat),
+                    calculateAverage(load.days, (day) => day.protein),
+                    calculateAverage(load.days, (day) => day.carbs),
+                    calculateAverage(load.days, (day) => day.fat),
                   ]
                     .map(formatWholeNumber)
                     .join(" · ")} g`}

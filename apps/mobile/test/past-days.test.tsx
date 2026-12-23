@@ -291,4 +291,18 @@ describe("History", () => {
     expect(within(mealCard("Breakfast")).getByText("304 kcal")).toBeVisible();
     expect(backend.requests.some(({ path }) => path === "/log?date=2026-12-20")).toBe(true);
   });
+
+  it("opens today on Today when today is tapped, after Today showed a past day", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: weekEntries });
+    const user = await openToday();
+    await goToYesterday(user);
+    await user.press(screen.getByRole("button", { name: /^History/ }));
+    await screen.findByRole("button", { name: /^Wed 23 Dec/ });
+
+    await user.press(screen.getByRole("button", { name: /^Wed 23 Dec/ }));
+
+    expect(await screen.findByRole("header", { name: "Today" })).toBeVisible();
+    expect(screen.getByText("Wed 23 Dec")).toBeVisible();
+    expect(await within(mealCard("Lunch")).findByText("320 kcal")).toBeVisible();
+  });
 });

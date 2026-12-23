@@ -19,7 +19,7 @@ const plotTop = 14;
 const plotBottom = 156;
 // Room on the right for the goal's label.
 const goalLabelWidth = 44;
-const weekdayInitials = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const weekdayAbbreviations = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function describeDay(day: DaySummary, mode: WeekChartMode): string {
   const label = formatDayLabel(day.date);
@@ -52,8 +52,8 @@ export function WeekChart({
       ? Math.max(calorieGoal, ...days.map((day) => day.kcal))
       : Math.max(...days.map((day) => day.protein + day.carbs + day.fat));
   const scaleMax = highest > 0 ? highest * 1.1 : 100;
-  const toY = (value: number) => plotBottom - ((plotBottom - plotTop) * value) / scaleMax;
-  const goalY = toY(calorieGoal);
+  const convertToY = (value: number) => plotBottom - ((plotBottom - plotTop) * value) / scaleMax;
+  const goalY = convertToY(calorieGoal);
 
   return (
     <View style={{ height: chartHeight }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -65,13 +65,13 @@ export function WeekChart({
         {days.map((day, index) => {
           const x = columnWidth * index + (columnWidth - barWidth) / 2;
           if (mode === "calories") {
-            const y = toY(day.kcal);
+            const y = convertToY(day.kcal);
             const fill = day.date === today ? colors.accent : colors.accentLine;
             return <Rect key={day.date} x={x} y={y} width={barWidth} height={plotBottom - y} rx={6} fill={fill} />;
           }
           let stackTop = plotBottom;
           return macroBars.map(({ key, color }) => {
-            const height = plotBottom - toY(day[key]);
+            const height = plotBottom - convertToY(day[key]);
             stackTop -= height;
             return <Rect key={`${day.date}-${key}`} x={x} y={stackTop} width={barWidth} height={height} fill={color} />;
           });
@@ -101,7 +101,7 @@ export function WeekChart({
       <View style={[styles.columns, { width: plotWidth }]}>
         {days.map((day) => {
           const isToday = day.date === today;
-          const weekday = weekdayInitials[new Date(`${day.date}T12:00:00`).getDay()];
+          const weekday = weekdayAbbreviations[new Date(`${day.date}T12:00:00`).getDay()];
           return (
             <Pressable
               key={day.date}
