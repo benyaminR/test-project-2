@@ -9,6 +9,7 @@ import {
   calculateGoals,
   mealSchema,
   noGoalOverrides,
+  addDays,
   scaleNutrients,
   sumNutrients,
 } from "@plate/shared";
@@ -84,6 +85,18 @@ export function fakeLogBackend({
         return { meal, entries: mealEntries, totals: sumNutrients(mealEntries.map((entry) => entry.nutrients)) };
       });
       return { status: 200, body: { date, meals, totals: sumNutrients(dayEntries.map((entry) => entry.nutrients)) } };
+    }
+    if (route === "GET /summary") {
+      const from = url.searchParams.get("from") ?? "";
+      const to = url.searchParams.get("to") ?? "";
+      const days = [];
+      for (let date = from; date <= to; date = addDays(date, 1)) {
+        const { kcal, protein, carbs, fat } = sumNutrients(
+          entries.filter((entry) => entry.date === date).map((entry) => entry.nutrients),
+        );
+        days.push({ date, kcal, protein, carbs, fat });
+      }
+      return { status: 200, body: { days } };
     }
     if (route === "POST /log/entries") {
       const { food, unit, quantity, ...rest } = request.body as NewLogEntry;
