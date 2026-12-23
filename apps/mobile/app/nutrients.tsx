@@ -21,23 +21,23 @@ import { useProfile } from "../src/profile";
 import { useSession } from "../src/session";
 import { cardShadow, colors } from "../src/theme";
 
-const nutrientLooks: Record<Micronutrient, { name: string; unit: string }> = {
-  fiber: { name: "Fiber", unit: "g" },
-  sugar: { name: "Sugar", unit: "g" },
-  saturatedFat: { name: "Saturated fat", unit: "g" },
-  sodium: { name: "Sodium", unit: "mg" },
-  potassium: { name: "Potassium", unit: "mg" },
-  calcium: { name: "Calcium", unit: "mg" },
-  iron: { name: "Iron", unit: "mg" },
-  magnesium: { name: "Magnesium", unit: "mg" },
-  zinc: { name: "Zinc", unit: "mg" },
-  vitaminA: { name: "Vitamin A", unit: "µg" },
-  vitaminC: { name: "Vitamin C", unit: "mg" },
-  vitaminD: { name: "Vitamin D", unit: "µg" },
-  vitaminE: { name: "Vitamin E", unit: "mg" },
-  vitaminK: { name: "Vitamin K", unit: "µg" },
-  vitaminB12: { name: "Vitamin B12", unit: "µg" },
-  folate: { name: "Folate", unit: "µg" },
+const nutrientDisplays: Record<Micronutrient, { label: string; unit: string }> = {
+  fiber: { label: "Fiber", unit: "g" },
+  sugar: { label: "Sugar", unit: "g" },
+  saturatedFat: { label: "Saturated fat", unit: "g" },
+  sodium: { label: "Sodium", unit: "mg" },
+  potassium: { label: "Potassium", unit: "mg" },
+  calcium: { label: "Calcium", unit: "mg" },
+  iron: { label: "Iron", unit: "mg" },
+  magnesium: { label: "Magnesium", unit: "mg" },
+  zinc: { label: "Zinc", unit: "mg" },
+  vitaminA: { label: "Vitamin A", unit: "µg" },
+  vitaminC: { label: "Vitamin C", unit: "mg" },
+  vitaminD: { label: "Vitamin D", unit: "µg" },
+  vitaminE: { label: "Vitamin E", unit: "mg" },
+  vitaminK: { label: "Vitamin K", unit: "µg" },
+  vitaminB12: { label: "Vitamin B12", unit: "µg" },
+  folate: { label: "Folate", unit: "µg" },
 };
 
 // The nutrients to get enough of, in the order the screen shows them.
@@ -98,17 +98,17 @@ export default function NutrientsScreen() {
   const parsedDate = logDateSchema.safeParse(params.date);
   const date = parsedDate.success ? parsedDate.data : getLocalDate(new Date());
   const { load, reload } = useDayLog(date);
-  const { profileState } = useProfile();
+  const { profileLoad } = useProfile();
   const { calorieTargetLoad, reloadCalorieTarget } = useCalorieTarget();
   const isFailed = load.status === "failed" || calorieTargetLoad.status === "failed";
 
   const dailyValues =
-    profileState.status === "ready" && calorieTargetLoad.status === "loaded"
-      ? getDailyValues({ sex: profileState.profile.sex, age: profileState.profile.age, calorieTarget: calorieTargetLoad.calorieTarget })
+    profileLoad.status === "loaded" && calorieTargetLoad.status === "loaded"
+      ? getDailyValues({ sex: profileLoad.profile.sex, age: profileLoad.profile.age, calorieTarget: calorieTargetLoad.calorieTarget })
       : null;
 
   // Reads again only what could not be read.
-  function retry() {
+  function tryAgain() {
     if (load.status === "failed") reload();
     if (calorieTargetLoad.status === "failed") reloadCalorieTarget();
   }
@@ -131,7 +131,7 @@ export default function NutrientsScreen() {
             <Text style={styles.failedText} accessibilityRole="alert">
               {load.status === "failed" ? "Your log couldn't be loaded." : "Your daily goals couldn't be loaded."}
             </Text>
-            <Pressable accessibilityRole="button" onPress={retry} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={tryAgain} hitSlop={8}>
               <Text style={styles.tryAgain}>Try again</Text>
             </Pressable>
           </View>
@@ -176,17 +176,17 @@ function NutrientGrid({
 // One nutrient: the % of its daily value, what was eaten of it, and a bar that stops at full width.
 // An upper limit's card turns orange past 100%; another nutrient's bar turns teal at 100%.
 function NutrientCard({ nutrient, eaten, dailyValue, isLimit }: { nutrient: Micronutrient; eaten: number; dailyValue: number; isLimit: boolean }) {
-  const { name, unit } = nutrientLooks[nutrient];
+  const { label, unit } = nutrientDisplays[nutrient];
   const percent = Math.round((eaten / dailyValue) * 100);
   const barPercent = Math.min(percent, 100);
   const isOver = isLimit && percent > 100;
   const fillColor = isOver ? colors.orange : isLimit ? colors.limitBar : percent >= 100 ? colors.teal : colors.accent;
 
   return (
-    <View style={[styles.card, isOver && styles.cardOver]} accessibilityLabel={`${name} daily value`}>
+    <View style={[styles.card, isOver && styles.cardOver]} accessibilityLabel={`${label} daily value`}>
       <View style={styles.cardTop}>
         <Text style={styles.name} numberOfLines={1}>
-          {name}
+          {label}
         </Text>
         {isLimit && (
           <View style={[styles.tag, isOver && styles.tagOver]}>

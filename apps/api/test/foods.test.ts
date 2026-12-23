@@ -98,7 +98,7 @@ const foundationPerGram = {
 const brandedPerGramInSearch = { ...brandedPerGram, carbs: 0.406 };
 const srLegacyPerGramInSearch = { ...srLegacyPerGram, carbs: 0.228, sugar: 0.122 };
 
-function closeTo(nutrients: Record<string, number>) {
+function matchCloseTo(nutrients: Record<string, number>) {
   return Object.fromEntries(Object.entries(nutrients).map(([key, value]) => [key, expect.closeTo(value, 6)]));
 }
 
@@ -146,21 +146,21 @@ describe("food routes", () => {
             fdcId: 2012128,
             name: "BANANA",
             brand: "BETTER'N PEANUT BUTTER",
-            nutrientsPerGram: closeTo(brandedPerGramInSearch),
+            nutrientsPerGram: matchCloseTo(brandedPerGramInSearch),
             serving: { label: "2 Tbsp", grams: 32 },
           },
           {
             fdcId: 173944,
             name: "Bananas, raw",
             brand: null,
-            nutrientsPerGram: closeTo(srLegacyPerGramInSearch),
+            nutrientsPerGram: matchCloseTo(srLegacyPerGramInSearch),
             serving: null,
           },
           {
             fdcId: 1105073,
             name: "Bananas, overripe, raw",
             brand: null,
-            nutrientsPerGram: closeTo(foundationPerGram),
+            nutrientsPerGram: matchCloseTo(foundationPerGram),
             serving: null,
           },
         ],
@@ -248,7 +248,7 @@ describe("food routes", () => {
         fdcId: 2012128,
         name: "BANANA",
         brand: "BETTER'N PEANUT BUTTER",
-        nutrientsPerGram: closeTo(brandedPerGram),
+        nutrientsPerGram: matchCloseTo(brandedPerGram),
         serving: { label: "2 Tbsp", grams: 32 },
       });
     });
@@ -263,7 +263,7 @@ describe("food routes", () => {
         fdcId: 173944,
         name: "Bananas, raw",
         brand: null,
-        nutrientsPerGram: closeTo(srLegacyPerGram),
+        nutrientsPerGram: matchCloseTo(srLegacyPerGram),
         serving: { label: "1 NLEA serving", grams: 126 },
       });
     });
@@ -278,7 +278,7 @@ describe("food routes", () => {
         fdcId: 1105073,
         name: "Bananas, overripe, raw",
         brand: null,
-        nutrientsPerGram: closeTo(foundationPerGram),
+        nutrientsPerGram: matchCloseTo(foundationPerGram),
         serving: { label: "1 Banana Peeled", grams: 110 },
       });
     });

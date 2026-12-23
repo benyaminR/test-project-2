@@ -18,7 +18,7 @@ import { DayCalendar } from "../../src/day-calendar";
 import { useDayLog } from "../../src/day-log";
 import { formatAmount, formatKcal } from "../../src/food-amounts";
 import { useGoals } from "../../src/goals";
-import { mealNames } from "../../src/meals";
+import { mealLabels } from "../../src/meals";
 import { useProfile } from "../../src/profile";
 import { TabScreen } from "../../src/tab-screen";
 import { TodayDashboard } from "../../src/today-dashboard";
@@ -46,8 +46,8 @@ export default function TodayScreen() {
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const { load, reload } = useDayLog(date);
   const goals = useGoals();
-  const { profileState } = useProfile();
-  const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
+  const { profileLoad } = useProfile();
+  const units: Units = profileLoad.status === "loaded" ? profileLoad.profile.units : "metric";
 
   return (
     <TabScreen
@@ -158,23 +158,23 @@ function MealCard({ meal, date, units, mealLog }: { meal: Meal; date: string; un
   const router = useRouter();
   const entries = mealLog?.entries ?? [];
   const addFood = () => router.push({ pathname: "/add-food", params: { meal, date } });
-  const placeholderLabel = `Add your ${mealNames[meal].toLowerCase()}`;
+  const placeholderLabel = `Add your ${mealLabels[meal].toLowerCase()}`;
 
   return (
-    <View style={styles.mealCard} accessibilityLabel={`${mealNames[meal]} meal`}>
+    <View style={styles.mealCard} accessibilityLabel={`${mealLabels[meal]} meal`}>
       <View style={styles.mealHead}>
         <View style={[styles.mealIcon, { backgroundColor: mealLooks[meal].background }]}>
           <Ionicons name={mealLooks[meal].icon} size={20} color={mealLooks[meal].color} />
         </View>
         <View style={styles.mealText}>
-          <Text style={styles.mealName}>{mealNames[meal]}</Text>
+          <Text style={styles.mealName}>{mealLabels[meal]}</Text>
           <Text style={styles.mealSummary}>
             {mealLog === undefined ? " " : entries.length === 0 ? "Nothing logged yet" : `${formatKcal(mealLog.totals.kcal)} kcal`}
           </Text>
         </View>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Add food to ${mealNames[meal]}`}
+          accessibilityLabel={`Add food to ${mealLabels[meal]}`}
           onPress={addFood}
           hitSlop={6}
           style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}

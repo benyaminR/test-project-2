@@ -16,7 +16,7 @@ import { useProfile } from "../src/profile";
 import { useSession } from "../src/session";
 import { colors } from "../src/theme";
 
-const targetLabels: Record<TargetName, { label: string; unit: string; dot?: string }> = {
+const targetDisplays: Record<TargetName, { label: string; unit: string; dot?: string }> = {
   calories: { label: "Calories", unit: "kcal" },
   protein: { label: "Protein", unit: "g", dot: colors.teal },
   carbs: { label: "Carbs", unit: "g", dot: colors.amber },
@@ -28,7 +28,7 @@ type Drafts = Record<TargetName, string | null>;
 const noDrafts: Drafts = { calories: null, protein: null, carbs: null, fat: null };
 
 export default function DailyGoalsScreen() {
-  const { profileState } = useProfile();
+  const { profileLoad } = useProfile();
   const { requestWithSession } = useSession();
   const [overrides, setOverrides] = useState<GoalOverrides | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -39,8 +39,8 @@ export default function DailyGoalsScreen() {
       (body) => {
         if (!isCurrent) return;
         const goals = goalsResponseSchema.parse(body);
-        const read = (name: TargetName) => (goals[name].isOverridden ? goals[name].value : null);
-        setOverrides({ calories: read("calories"), protein: read("protein"), carbs: read("carbs"), fat: read("fat") });
+        const readOverride = (name: TargetName) => (goals[name].isOverridden ? goals[name].value : null);
+        setOverrides({ calories: readOverride("calories"), protein: readOverride("protein"), carbs: readOverride("carbs"), fat: readOverride("fat") });
       },
       () => {
         if (isCurrent) setLoadError("Couldn't load your goals. Try again.");
@@ -51,10 +51,10 @@ export default function DailyGoalsScreen() {
     };
   }, [requestWithSession]);
 
-  if (profileState.status !== "ready" || overrides === null) {
+  if (profileLoad.status !== "loaded" || overrides === null) {
     return <GoalsPage>{loadError !== null && <Footnote isError>{loadError}</Footnote>}</GoalsPage>;
   }
-  return <GoalsForm profile={profileState.profile} savedOverrides={overrides} />;
+  return <GoalsForm profile={profileLoad.profile} savedOverrides={overrides} />;
 }
 
 function GoalsPage({ children, onSave, isBusy }: { children?: ReactNode; onSave?: () => void; isBusy?: boolean }) {
@@ -117,11 +117,11 @@ function GoalsForm({ profile, savedOverrides }: { profile: Profile; savedOverrid
     <GoalsPage onSave={save} isBusy={isBusy}>
       <Footnote>We calculate these from your profile. Change any of them to set your own.</Footnote>
       {targetNames.map((name) => {
-        const { label, unit, dot } = targetLabels[name];
+        const { label, unit, dot } = targetDisplays[name];
         const target = goals[name];
         return (
           <Card key={name} style={target.isOverridden ? styles.overridden : undefined}>
-            <View testID={`goal-${name}`}>
+            <View testID={`target-${name}`}>
               <View style={styles.top}>
                 <View style={styles.name}>
                   {dot !== undefined && <View style={[styles.dot, { backgroundColor: dot }]} />}

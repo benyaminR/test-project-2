@@ -8,12 +8,12 @@ import {
   type Serving,
   type Units,
   mealSchema,
-  ouncesToGrams,
+  convertOuncesToGrams,
   scaleNutrients,
 } from "@plate/shared";
-import { formatAmount, formatGrams, formatKcal, formatOunces, formatWeight } from "./food-amounts";
+import { formatAmount, formatGrams, formatKcal, formatOunces, formatFoodWeight } from "./food-amounts";
 import { Segmented } from "./form-ui";
-import { mealNames } from "./meals";
+import { mealLabels } from "./meals";
 import { cardShadow, colors } from "./theme";
 
 // What the amount field counts: a weight (grams, or ounces in imperial units) or servings.
@@ -56,12 +56,12 @@ export function useEntryAmount({
   const [text, setText] = useState(start.text);
   const typed = parseAmount(text);
 
-  function toGrams(amount: number, as: AmountKind): number {
+  function convertToGrams(amount: number, as: AmountKind): number {
     if (as === "serving" && serving !== null) return amount * serving.grams;
-    return units === "imperial" ? ouncesToGrams(amount) : amount;
+    return units === "imperial" ? convertOuncesToGrams(amount) : amount;
   }
 
-  const grams = typed === null ? null : toGrams(typed, kind);
+  const grams = typed === null ? null : convertToGrams(typed, kind);
   const entered =
     typed === null || grams === null
       ? null
@@ -113,7 +113,7 @@ export function FoodHero({ food, kcal, note }: { food: Food; kcal: number; note?
 // What the amount comes to in the other unit: "= 80 g" for servings, "= 2 servings" for a weight.
 function getAmountEquivalent(amount: EntryAmount, serving: Serving | null, units: Units): string | null {
   if (amount.grams === null) return null;
-  if (amount.kind === "serving") return `= ${formatWeight(amount.grams, units)}`;
+  if (amount.kind === "serving") return `= ${formatFoodWeight(amount.grams, units)}`;
   if (serving === null) return null;
   const servings = formatGrams(amount.grams / serving.grams);
   return `= ${servings} ${servings === "1" ? "serving" : "servings"}`;
@@ -147,7 +147,7 @@ export function AmountCard({ amount, serving, units }: { amount: EntryAmount; se
       </View>
       {serving !== null && (
         <Text style={styles.hint}>
-          1 serving = {formatWeight(serving.grams, units)} ({serving.label})
+          1 serving = {formatFoodWeight(serving.grams, units)} ({serving.label})
         </Text>
       )}
     </View>
@@ -155,7 +155,7 @@ export function AmountCard({ amount, serving, units }: { amount: EntryAmount; se
 }
 
 export function MealPicker({ meal, onChange }: { meal: Meal; onChange: (meal: Meal) => void }) {
-  const options = mealSchema.options.map((value) => ({ value, label: mealNames[value] }));
+  const options = mealSchema.options.map((value) => ({ value, label: mealLabels[value] }));
   return (
     <View style={styles.card}>
       <View style={styles.cardHead}>
@@ -174,9 +174,9 @@ export function MacrosCard({ food, amount, units }: { food: Food; amount: EntryA
       ? "Enter an amount"
       : `Per ${formatAmount({ ...amount.entered, grams: amount.grams, serving: food.serving }, units)}`;
   const macros = [
-    { name: "Protein", grams: nutrients.protein, color: colors.teal },
-    { name: "Carbs", grams: nutrients.carbs, color: colors.amber },
-    { name: "Fat", grams: nutrients.fat, color: colors.rose },
+    { label: "Protein", grams: nutrients.protein, color: colors.teal },
+    { label: "Carbs", grams: nutrients.carbs, color: colors.amber },
+    { label: "Fat", grams: nutrients.fat, color: colors.rose },
   ];
   const macroGrams = macros.reduce((total, macro) => total + macro.grams, 0);
 
@@ -189,17 +189,17 @@ export function MacrosCard({ food, amount, units }: { food: Food; amount: EntryA
       <View style={styles.macroBar}>
         {macroGrams > 0 &&
           macros.map((macro) => (
-            <View key={macro.name} style={{ flex: macro.grams / macroGrams, backgroundColor: macro.color }} />
+            <View key={macro.label} style={{ flex: macro.grams / macroGrams, backgroundColor: macro.color }} />
           ))}
       </View>
       <View style={styles.legend}>
         {macros.map((macro) => (
-          <View key={macro.name} style={styles.legendItem}>
+          <View key={macro.label} style={styles.legendItem}>
             <View style={styles.legendName}>
               <View style={[styles.legendSwatch, { backgroundColor: macro.color }]} />
-              <Text style={styles.legendNameText}>{macro.name}</Text>
+              <Text style={styles.legendNameText}>{macro.label}</Text>
             </View>
-            <Text style={styles.legendValue} accessibilityLabel={macro.name}>
+            <Text style={styles.legendValue} accessibilityLabel={macro.label}>
               {formatGrams(macro.grams)}
               <Text style={styles.legendUnit}> g</Text>
             </Text>

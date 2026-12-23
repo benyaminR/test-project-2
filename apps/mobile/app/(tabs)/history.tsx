@@ -17,7 +17,7 @@ import { TabScreen } from "../../src/tab-screen";
 import { colors } from "../../src/theme";
 import { MacroLegend, WeekChart, type WeekChartMode } from "../../src/week-chart";
 
-type WeekLoad = { status: "loading" } | { status: "loaded"; days: DaySummary[]; calorieGoal: number } | { status: "failed" };
+type WeekLoad = { status: "loading" } | { status: "loaded"; days: DaySummary[]; calorieTarget: number } | { status: "failed" };
 
 const modeOptions = [
   { value: "calories", label: "Calories" },
@@ -35,7 +35,7 @@ export default function HistoryScreen() {
   const [load, setLoad] = useState<WeekLoad>({ status: "loading" });
   const [mode, setMode] = useState<WeekChartMode>("calories");
 
-  // The last 7 days ending today and the calorie goal, read again each time History comes into view.
+  // The last 7 days ending today and the calorie target, read again each time History comes into view.
   const read = useCallback(() => {
     let isCurrent = true;
     const day = getLocalDate(new Date());
@@ -44,7 +44,7 @@ export default function HistoryScreen() {
       requestWithSession(`/summary?from=${addDays(day, -6)}&to=${day}`).then((body) => summaryResponseSchema.parse(body)),
       requestWithSession("/goals").then((body) => goalsResponseSchema.parse(body)),
     ]).then(
-      ([summary, goals]) => isCurrent && setLoad({ status: "loaded", days: summary.days, calorieGoal: goals.calories.value }),
+      ([summary, goals]) => isCurrent && setLoad({ status: "loaded", days: summary.days, calorieTarget: goals.calories.value }),
       () => isCurrent && setLoad({ status: "failed" }),
     );
     return () => {
@@ -97,12 +97,12 @@ export default function HistoryScreen() {
             </Text>
             <Text style={styles.averageNote}>
               {mode === "calories"
-                ? `Daily average · goal ${formatWholeNumber(load.calorieGoal)}`
+                ? `Daily average · goal ${formatWholeNumber(load.calorieTarget)}`
                 : "Average protein · carbs · fat"}
             </Text>
           </View>
           <View style={styles.chart}>
-            <WeekChart days={load.days} mode={mode} calorieGoal={load.calorieGoal} today={today} onOpenDay={openDay} />
+            <WeekChart days={load.days} mode={mode} calorieTarget={load.calorieTarget} today={today} onOpenDay={openDay} />
           </View>
           {mode === "macros" && <MacroLegend />}
           <Text style={styles.hint}>Tap a day to open it</Text>

@@ -6,7 +6,7 @@ import type { Profile, Units } from "@plate/shared";
 import { DeleteAccountDialog } from "../../src/delete-account-dialog";
 import { Segmented } from "../../src/form-ui";
 import { useGoals } from "../../src/goals";
-import { formatWeight, formatWholeNumber } from "../../src/measurements";
+import { formatBodyWeight, formatWholeNumber } from "../../src/measurements";
 import { useProfile } from "../../src/profile";
 import { sexChoices, unitsChoices } from "../../src/profile-choices";
 import { useSession } from "../../src/session";
@@ -18,8 +18,8 @@ export default function SettingsScreen() {
   const { session, endSession, requestWithSession } = useSession();
   const [isDeleting, setIsDeleting] = useState(false);
   const email = session?.email ?? "";
-  const { profileState, saveProfile } = useProfile();
-  const profile = profileState.status === "ready" ? profileState.profile : null;
+  const { profileLoad, saveProfile } = useProfile();
+  const profile = profileLoad.status === "loaded" ? profileLoad.profile : null;
   // Read again each time Settings shows, so a change made in Profile or Daily goals is seen here.
   const goals = useGoals();
 
@@ -41,7 +41,7 @@ export default function SettingsScreen() {
     await endSession();
   }
 
-  async function showSignUp() {
+  async function endSessionAndShowSignUp() {
     await endSession();
     router.replace("/signup");
   }
@@ -104,7 +104,7 @@ export default function SettingsScreen() {
           <Text style={styles.deleteAccount}>Delete account</Text>
         </Pressable>
       </View>
-      {isDeleting && <DeleteAccountDialog onCancel={() => setIsDeleting(false)} onDeleted={showSignUp} />}
+      {isDeleting && <DeleteAccountDialog onCancel={() => setIsDeleting(false)} onDeleted={endSessionAndShowSignUp} />}
 
       <Text style={styles.footnote}>Plate 1.0 · Food data from USDA FoodData Central</Text>
     </TabScreen>
@@ -114,7 +114,7 @@ export default function SettingsScreen() {
 // "Female, 30, 60 kg": the profile in a few words, in the user's units.
 function describeProfile(profile: Profile): string {
   const sex = sexChoices.find((choice) => choice.value === profile.sex)?.label ?? "";
-  return `${sex}, ${profile.age}, ${formatWeight(profile.weightKg, profile.units)}`;
+  return `${sex}, ${profile.age}, ${formatBodyWeight(profile.weightKg, profile.units)}`;
 }
 
 type IconName = ComponentProps<typeof Ionicons>["name"];

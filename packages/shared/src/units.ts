@@ -4,28 +4,28 @@ const cmPerInch = 2.54;
 const inchesPerFoot = 12;
 export const gramsPerOunce = 28.3495;
 
-export function kgToLb(kg: number): number {
+export function convertKgToLb(kg: number): number {
   return kg / kgPerLb;
 }
 
-export function lbToKg(lb: number): number {
+export function convertLbToKg(lb: number): number {
   return lb * kgPerLb;
 }
 
 // A height in whole feet and whole inches (0–11).
-export function cmToFeetInches(cm: number): { feet: number; inches: number } {
+export function convertCmToFeetInches(cm: number): { feet: number; inches: number } {
   const totalInches = Math.round(cm / cmPerInch);
   return { feet: Math.floor(totalInches / inchesPerFoot), inches: totalInches % inchesPerFoot };
 }
 
-export function feetInchesToCm(feet: number, inches: number): number {
+export function convertFeetInchesToCm(feet: number, inches: number): number {
   return (feet * inchesPerFoot + inches) * cmPerInch;
 }
 
-export function gramsToOunces(grams: number): number {
+export function convertGramsToOunces(grams: number): number {
   return grams / gramsPerOunce;
 }
 
-export function ouncesToGrams(ounces: number): number {
+export function convertOuncesToGrams(ounces: number): number {
   return ounces * gramsPerOunce;
 }

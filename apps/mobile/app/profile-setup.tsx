@@ -19,7 +19,7 @@ import {
   type MeasurementTexts,
   emptyMeasurementTexts,
   formatMeasurements,
-  formatWeightUnit,
+  formatBodyWeightUnit,
   formatWholeNumber,
   readHeightCm,
   readWeightKg,
@@ -49,7 +49,7 @@ export default function ProfileSetupScreen() {
   const [ageText, setAgeText] = useState("30");
   const [texts, setTexts] = useState<MeasurementTexts>(emptyMeasurementTexts);
   const [activityLevel, setActivityLevel] = useState<ActivityLevel | null>(null);
-  const [goal, setGoal] = useState<WeightGoal | null>(null);
+  const [weightGoal, setWeightGoal] = useState<WeightGoal | null>(null);
   const [units, setUnits] = useState<Units>("metric");
   const [isBusy, setIsBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export default function ProfileSetupScreen() {
   const isWeightConverted = converted !== null && texts.weight === converted.texts.weight;
   const heightCm = isHeightConverted ? converted.heightCm : readHeightCm(texts, units);
   const weightKg = isWeightConverted ? converted.weightKg : readWeightKg(texts, units);
-  const parsed = profileSchema.safeParse({ sex, age, heightCm, weightKg, activityLevel, goal, units });
+  const parsed = profileSchema.safeParse({ sex, age, heightCm, weightKg, activityLevel, goal: weightGoal, units });
   const profile: Profile | null = parsed.success ? parsed.data : null;
 
   const isStepDone = [
@@ -201,7 +201,7 @@ export default function ProfileSetupScreen() {
                 <Text style={styles.measureLabel}>Weight</Text>
                 <View style={styles.bigNumber}>
                   <BigInput label="Weight" value={texts.weight} onChange={(weight) => setTexts({ ...texts, weight })} isDecimal />
-                  <Text style={styles.bigUnit}>{formatWeightUnit(units)}</Text>
+                  <Text style={styles.bigUnit}>{formatBodyWeightUnit(units)}</Text>
                 </View>
               </Card>
             </>
@@ -230,15 +230,15 @@ export default function ProfileSetupScreen() {
                   key={choice.value}
                   label={choice.label}
                   hint={describeWeightGoal(choice.value, units)}
-                  isOn={goal === choice.value}
-                  onPress={() => setGoal(choice.value)}
+                  isOn={weightGoal === choice.value}
+                  onPress={() => setWeightGoal(choice.value)}
                 />
               ))}
               <Text style={styles.sectionLabel}>UNITS</Text>
               <Card style={styles.unitsCard}>
                 <Segmented options={unitsChoices} value={units} onChange={changeUnits} isBig />
               </Card>
-              {profile !== null && <GoalSummary profile={profile} />}
+              {profile !== null && <DailyGoalsSummary profile={profile} />}
               {saveError !== null && (
                 <Text style={[styles.saveError, styles.error]} accessibilityRole="alert">
                   {saveError}
@@ -339,8 +339,8 @@ function ChoiceCard({ label, hint, isOn, onPress }: { label: string; hint: strin
   );
 }
 
-// The daily goal the profile gives, before the user changes any target.
-function GoalSummary({ profile }: { profile: Profile }) {
+// The daily goals the profile gives, before the user changes any target.
+function DailyGoalsSummary({ profile }: { profile: Profile }) {
   const goals = calculateGoals(profile, noGoalOverrides);
   return (
     <View style={styles.summary}>

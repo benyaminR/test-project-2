@@ -17,7 +17,7 @@ import {
 } from "@plate/shared";
 import { SearchUnavailable, SheetButton, SheetHeader, useCloseAddFood } from "../../src/add-food-sheet";
 import { formatAmount, formatKcal, scaleNutrientsToBasis, getNutritionBasis } from "../../src/food-amounts";
-import { mealNames } from "../../src/meals";
+import { mealLabels } from "../../src/meals";
 import { useProfile } from "../../src/profile";
 import { useSession } from "../../src/session";
 import { cardShadow, colors } from "../../src/theme";
@@ -82,7 +82,7 @@ export default function AddFoodScreen() {
   return (
     <View style={styles.screen}>
       <SheetHeader
-        title={meal.success ? `Add to ${mealNames[meal.data]}` : "Add food"}
+        title={meal.success ? `Add to ${mealLabels[meal.data]}` : "Add food"}
         left={<SheetButton label="Cancel" onPress={closeAddFood} />}
       />
       <View style={styles.searchField}>
@@ -134,8 +134,8 @@ export default function AddFoodScreen() {
 // The foods logged lately, to add again in one tap with their last amount; nothing when there are none.
 function RecentFoods({ meal, date, onAdded }: { meal: Meal; date: string; onAdded: () => void }) {
   const { requestWithSession } = useSession();
-  const { profileState } = useProfile();
-  const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
+  const { profileLoad } = useProfile();
+  const units: Units = profileLoad.status === "loaded" ? profileLoad.profile.units : "metric";
   const [recentFoods, setRecentFoods] = useState<RecentFood[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

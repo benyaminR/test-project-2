@@ -38,16 +38,16 @@ const oats: Food = {
 const now = new Date(2026, 11, 23, 9, 30);
 const today = "2026-12-23";
 
-function oatsForBreakfast(): Omit<LogEntry, "id" | "nutrients"> {
+function createOatsForBreakfast(): Omit<LogEntry, "id" | "nutrients"> {
   return { date: today, meal: "breakfast", food: oats, unit: "grams", quantity: 80, grams: 80 };
 }
 
-function chickenForLunch(): Omit<LogEntry, "id" | "nutrients"> {
+function createChickenForLunch(): Omit<LogEntry, "id" | "nutrients"> {
   return { date: today, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150, grams: 150 };
 }
 
 // 1 kcal per gram, so the grams eaten are the kcal eaten.
-function riceForDinner(grams: number): Omit<LogEntry, "id" | "nutrients"> {
+function createRiceForDinner(grams: number): Omit<LogEntry, "id" | "nutrients"> {
   const rice: Food = { fdcId: 169704, name: "Rice", brand: null, nutrientsPerGram: { ...noNutrients, kcal: 1 }, serving: null };
   return { date: today, meal: "dinner", food: rice, unit: "grams", quantity: grams, grams };
 }
@@ -89,7 +89,7 @@ async function openToday() {
   return user;
 }
 
-function mealCard(meal: string) {
+function getMealCard(meal: string) {
   return screen.getByLabelText(`${meal} meal`);
 }
 
@@ -108,11 +108,11 @@ describe("Today", () => {
   });
 
   it("offers to add food inside a meal with nothing logged", async () => {
-    fakeLogBackend({ profile: testerProfile, foods: [chickenBreast], entries: [oatsForBreakfast()] });
+    fakeLogBackend({ profile: testerProfile, foods: [chickenBreast], entries: [createOatsForBreakfast()] });
     const user = await openToday();
 
     const dinner = await screen.findByLabelText("Dinner meal");
-    expect(within(mealCard("Breakfast")).queryByRole("button", { name: "Add your breakfast" })).toBeNull();
+    expect(within(getMealCard("Breakfast")).queryByRole("button", { name: "Add your breakfast" })).toBeNull();
     await user.press(await within(dinner).findByRole("button", { name: "Add your dinner" }));
 
     expect(await screen.findByLabelText("Search foods")).toBeVisible();
@@ -128,7 +128,7 @@ describe("Today", () => {
   });
 
   it("shows the four meals, each with its kcal subtotal and its entries' name, amount and kcal", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
 
     await openToday();
 
@@ -137,20 +137,20 @@ describe("Today", () => {
     const oatsEntry = within(breakfast).getByRole("button", { name: /^Oats/ });
     expect(within(oatsEntry).getByText("80 g")).toBeVisible();
     expect(within(oatsEntry).getByText("304")).toBeVisible();
-    expect(within(mealCard("Lunch")).getByText("240 kcal")).toBeVisible();
-    expect(within(mealCard("Lunch")).getByRole("button", { name: /^Chicken breast/ })).toBeVisible();
-    expect(within(mealCard("Dinner")).getByText("Nothing logged yet")).toBeVisible();
-    expect(within(mealCard("Snacks")).getByText("Nothing logged yet")).toBeVisible();
+    expect(within(getMealCard("Lunch")).getByText("240 kcal")).toBeVisible();
+    expect(within(getMealCard("Lunch")).getByRole("button", { name: /^Chicken breast/ })).toBeVisible();
+    expect(within(getMealCard("Dinner")).getByText("Nothing logged yet")).toBeVisible();
+    expect(within(getMealCard("Snacks")).getByText("Nothing logged yet")).toBeVisible();
     for (const meal of ["Breakfast", "Lunch", "Dinner", "Snacks"]) {
-      expect(within(mealCard(meal)).getByRole("button", { name: `Add food to ${meal}` })).toBeVisible();
+      expect(within(getMealCard(meal)).getByRole("button", { name: `Add food to ${meal}` })).toBeVisible();
     }
   });
 });
 
 describe("the Today dashboard", () => {
   it("shows the calories left in the ring, with eaten and goal under it", async () => {
-    // The tester's goal is 2046 kcal; oats 304 + chicken 240 = 544 kcal eaten.
-    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    // The tester's calorie target is 2046 kcal; oats 304 + chicken 240 = 544 kcal eaten.
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
 
     await openToday();
 
@@ -164,7 +164,7 @@ describe("the Today dashboard", () => {
 
   it("shows protein, carbs and fat eaten against their targets in grams", async () => {
     // Targets 108 / 276 / 57 g; oats 80 g + chicken 150 g give 56.9 g protein, 54.4 g carbs, 10.6 g fat.
-    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
 
     await openToday();
 
@@ -174,7 +174,7 @@ describe("the Today dashboard", () => {
   });
 
   it("shows the grams left and the share eaten of each macro", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
 
     await openToday();
 
@@ -189,7 +189,7 @@ describe("the Today dashboard", () => {
   });
 
   it("shows 0 kcal left at the goal", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [riceForDinner(2046)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createRiceForDinner(2046)] });
 
     await openToday();
 
@@ -199,7 +199,7 @@ describe("the Today dashboard", () => {
   });
 
   it("says how many kcal over, in orange, past the goal", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [riceForDinner(2146)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createRiceForDinner(2146)] });
 
     await openToday();
 
@@ -210,7 +210,7 @@ describe("the Today dashboard", () => {
   });
 
   it("updates the ring and bars right after adding an entry", async () => {
-    fakeLogBackend({ profile: testerProfile, foods: [chickenBreast], entries: [oatsForBreakfast()] });
+    fakeLogBackend({ profile: testerProfile, foods: [chickenBreast], entries: [createOatsForBreakfast()] });
     const user = await openToday();
     expect(await within(await screen.findByLabelText("Calories left")).findByText("1,742")).toBeVisible();
 
@@ -223,7 +223,7 @@ describe("the Today dashboard", () => {
   });
 
   it("updates the ring and bars right after editing an entry", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 
@@ -236,7 +236,7 @@ describe("the Today dashboard", () => {
   });
 
   it("updates the ring and bars right after deleting an entry", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 
@@ -396,7 +396,7 @@ describe("in imperial units", () => {
   });
 
   it("shows logged amounts in oz", async () => {
-    fakeLogBackend({ profile: imperialProfile, entries: [chickenForLunch()] });
+    fakeLogBackend({ profile: imperialProfile, entries: [createChickenForLunch()] });
 
     await openToday();
 
@@ -413,7 +413,7 @@ async function openEntry(user: ReturnType<typeof userEvent.setup>, meal: string,
 
 describe("Edit entry", () => {
   it("opens from an entry, with its amount, unit and meal", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [chickenForLunch()] });
+    fakeLogBackend({ profile: testerProfile, entries: [createChickenForLunch()] });
     const user = await openToday();
 
     await openEntry(user, "Lunch", "Chicken breast");
@@ -426,7 +426,7 @@ describe("Edit entry", () => {
   });
 
   it("saves a new amount, and the entry and the meal's subtotal follow", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 
@@ -444,7 +444,7 @@ describe("Edit entry", () => {
   });
 
   it("moves the entry to another meal, out of the first one's subtotal", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 
@@ -454,12 +454,12 @@ describe("Edit entry", () => {
     const dinner = await screen.findByLabelText("Dinner meal");
     expect(await within(dinner).findByText("240 kcal")).toBeVisible();
     expect(within(dinner).getByRole("button", { name: /^Chicken breast/ })).toBeVisible();
-    expect(within(mealCard("Lunch")).getByText("Nothing logged yet")).toBeVisible();
-    expect(within(mealCard("Breakfast")).getByText("304 kcal")).toBeVisible();
+    expect(within(getMealCard("Lunch")).getByText("Nothing logged yet")).toBeVisible();
+    expect(within(getMealCard("Breakfast")).getByText("304 kcal")).toBeVisible();
   });
 
   it("switches an entry to servings", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast()] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast()] });
     const user = await openToday();
     await openEntry(user, "Breakfast", "Oats");
 
@@ -475,7 +475,7 @@ describe("Edit entry", () => {
   });
 
   it("can't save without an amount", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenForLunch()] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 
@@ -489,7 +489,7 @@ describe("Edit entry", () => {
   it("keeps the entry's nutrition from its own copy when USDA has changed the food", async () => {
     // USDA now gives the chicken 200 kcal per 100 g; the entry was logged at 160.
     const changedChicken: Food = { ...chickenBreast, nutrientsPerGram: { ...chickenBreast.nutrientsPerGram, kcal: 2 } };
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenForLunch()], foods: [changedChicken] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenForLunch()], foods: [changedChicken] });
     const user = await openToday();
 
     const lunch = await screen.findByLabelText("Lunch meal");
@@ -509,7 +509,7 @@ describe("Edit entry", () => {
   });
 
   it("deletes the entry once confirmed", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 
@@ -525,7 +525,7 @@ describe("Edit entry", () => {
   });
 
   it("keeps the entry when the deletion is cancelled", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenForLunch()] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 
@@ -538,7 +538,7 @@ describe("Edit entry", () => {
   });
 
   it("closes with Cancel without changing anything", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenForLunch()] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 
@@ -551,7 +551,7 @@ describe("Edit entry", () => {
   });
 
   it("shows and edits an entry in oz in imperial units, keeping its grams when the amount is left as shown", async () => {
-    const backend = fakeLogBackend({ profile: { ...testerProfile, units: "imperial" }, entries: [chickenForLunch()] });
+    const backend = fakeLogBackend({ profile: { ...testerProfile, units: "imperial" }, entries: [createChickenForLunch()] });
     const user = await openToday();
     await openEntry(user, "Lunch", "Chicken breast");
 

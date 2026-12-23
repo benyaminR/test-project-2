@@ -1,7 +1,7 @@
 import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen, within } from "expo-router/testing-library";
 import { type Food, type Profile, calculateGoals, noGoalOverrides } from "@plate/shared";
-import { type FakeRequest, fakeBackend as fakeAnyBackend } from "./support/fake-backend";
+import { type FakeRequest, fakeBackend } from "./support/fake-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -73,8 +73,8 @@ const testerProfile: Profile = {
 
 // A backend whose account has its profile set up, so the app goes on to Today; every other request
 // gets `answer`.
-function fakeBackend(answer: (request: FakeRequest) => { status: number; body?: unknown }) {
-  return fakeAnyBackend((request) => {
+function fakeSetUpBackend(answer: (request: FakeRequest) => { status: number; body?: unknown }) {
+  return fakeBackend((request) => {
     if (request.method !== "GET" || (request.path !== "/profile" && request.path !== "/goals")) return answer(request);
     return { status: 200, body: request.path === "/profile" ? testerProfile : calculateGoals(testerProfile, noGoalOverrides) };
   });
@@ -86,7 +86,7 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-function searchRequests(requests: FakeRequest[]) {
+function filterSearchRequests(requests: FakeRequest[]) {
   return requests.filter(({ path }) => path.startsWith("/foods/search"));
 }
 
@@ -104,7 +104,7 @@ async function search(user: ReturnType<typeof userEvent.setup>, query: string) {
 
 describe("searching foods", () => {
   it("lists the foods found, with name, brand and kcal per serving or per 100 g", async () => {
-    const requests = fakeBackend(() => ({ status: 200, body: { foods: [brandedBanana, rawBanana] } }));
+    const requests = fakeSetUpBackend(() => ({ status: 200, body: { foods: [brandedBanana, rawBanana] } }));
     const user = await openAddFood("Breakfast");
 
     await search(user, "banana");
@@ -116,7 +116,7 @@ describe("searching foods", () => {
     const raw = screen.getByRole("button", { name: /^Bananas, raw/ });
     expect(within(raw).getByText("89")).toBeVisible();
     expect(within(raw).getByText("kcal / 100 g")).toBeVisible();
-    expect(searchRequests(requests).at(-1)).toMatchObject({
+    expect(filterSearchRequests(requests).at(-1)).toMatchObject({
       method: "GET",
       path: "/foods/search?q=banana",
       headers: { Authorization: "Bearer tester-token" },
@@ -124,7 +124,7 @@ describe("searching foods", () => {
   });
 
   it("asks only the backend, never USDA, and sends no USDA key", async () => {
-    const requests = fakeBackend(() => ({ status: 200, body: { foods: [rawBanana] } }));
+    const requests = fakeSetUpBackend(() => ({ status: 200, body: { foods: [rawBanana] } }));
     const user = await openAddFood("Lunch");
 
     await search(user, "banana");
@@ -137,7 +137,7 @@ describe("searching foods", () => {
   });
 
   it("says when nothing matches", async () => {
-    fakeBackend(() => ({ status: 200, body: { foods: [] } }));
+    fakeSetUpBackend(() => ({ status: 200, body: { foods: [] } }));
     const user = await openAddFood("Dinner");
 
     await search(user, "zzzz");
@@ -147,24 +147,24 @@ describe("searching foods", () => {
 
   it("says when search is not available, and Try again searches again", async () => {
     let answer: { status: number; body: unknown } = searchUnavailable;
-    const requests = fakeBackend(() => answer);
+    const requests = fakeSetUpBackend(() => answer);
     const user = await openAddFood("Snacks");
 
     await search(user, "banana");
 
     expect(await screen.findByText("Food search isn't available right now. Try again.")).toBeVisible();
-    const searchesBefore = searchRequests(requests).length;
+    const searchesBefore = filterSearchRequests(requests).length;
     answer = { status: 200, body: { foods: [rawBanana] } };
     await user.press(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByRole("button", { name: /^Bananas, raw/ })).toBeVisible();
     expect(screen.queryByText("Food search isn't available right now. Try again.")).toBeNull();
-    expect(searchRequests(requests).length).toBe(searchesBefore + 1);
-    expect(searchRequests(requests).at(-1)?.path).toBe("/foods/search?q=banana");
+    expect(filterSearchRequests(requests).length).toBe(searchesBefore + 1);
+    expect(filterSearchRequests(requests).at(-1)?.path).toBe("/foods/search?q=banana");
   });
 
   it("closes with Cancel, back to Today", async () => {
-    fakeBackend(() => ({ status: 200, body: { foods: [] } }));
+    fakeSetUpBackend(() => ({ status: 200, body: { foods: [] } }));
     const user = await openAddFood("Breakfast");
 
     await user.press(screen.getByRole("button", { name: "Cancel" }));
@@ -176,7 +176,7 @@ describe("searching foods", () => {
 
 describe("the Food screen", () => {
   it("shows the food's calories and macros per serving", async () => {
-    const requests = fakeBackend(({ path }) =>
+    const requests = fakeSetUpBackend(({ path }) =>
       path === "/foods/173944"
         ? { status: 200, body: rawBananaDetails }
         : { status: 200, body: { foods: [brandedBanana, rawBanana] } },
@@ -196,7 +196,7 @@ describe("the Food screen", () => {
   });
 
   it("shows the brand, and per 100 g when there is no serving", async () => {
-    fakeBackend(({ path }) =>
+    fakeSetUpBackend(({ path }) =>
       path === "/foods/1105073"
         ? { status: 200, body: { ...overripeBanana, brand: "Chiquita" } }
         : { status: 200, body: { foods: [overripeBanana] } },
@@ -216,7 +216,7 @@ describe("the Food screen", () => {
   });
 
   it("goes back to the results with Search", async () => {
-    fakeBackend(({ path }) =>
+    fakeSetUpBackend(({ path }) =>
       path === "/foods/173944"
         ? { status: 200, body: rawBananaDetails }
         : { status: 200, body: { foods: [brandedBanana, rawBanana] } },
@@ -233,7 +233,7 @@ describe("the Food screen", () => {
 
   it("says when the food cannot be loaded, and Try again loads it again", async () => {
     let detailsAnswer: { status: number; body: unknown } = searchUnavailable;
-    fakeBackend(({ path }) =>
+    fakeSetUpBackend(({ path }) =>
       path === "/foods/173944" ? detailsAnswer : { status: 200, body: { foods: [rawBanana] } },
     );
     const user = await openAddFood("Breakfast");
@@ -249,7 +249,7 @@ describe("the Food screen", () => {
   });
 
   it("says when USDA doesn't have the food, without offering Try again", async () => {
-    fakeBackend(({ path }) =>
+    fakeSetUpBackend(({ path }) =>
       path === "/foods/173944"
         ? { status: 404, body: { error: "food_not_found" } }
         : { status: 200, body: { foods: [rawBanana] } },

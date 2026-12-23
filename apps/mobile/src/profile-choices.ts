@@ -19,8 +19,8 @@ export const weightGoalChoices: readonly { value: WeightGoal; label: string; sho
   { value: "gain", label: "Gain weight", shortLabel: "Gain" },
 ];
 
-export function describeWeightGoal(goal: WeightGoal, units: Units): string {
-  switch (goal) {
+export function describeWeightGoal(weightGoal: WeightGoal, units: Units): string {
+  switch (weightGoal) {
     case "lose":
       return units === "metric" ? "About 0.5 kg a week" : "About 1 lb a week";
     case "keep":

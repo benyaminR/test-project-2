@@ -7,7 +7,7 @@ import { SheetButton, SheetHeader } from "../src/add-food-sheet";
 import { ConfirmDialog } from "../src/confirm-dialog";
 import { AmountCard, type AmountKind, FoodHero, MacrosCard, MealPicker, SheetFootButton, useEntryAmount } from "../src/entry-form";
 import { formatGrams, formatKcal, formatOunces } from "../src/food-amounts";
-import { mealNames } from "../src/meals";
+import { mealLabels } from "../src/meals";
 import { useProfile } from "../src/profile";
 import { useSession } from "../src/session";
 import { colors } from "../src/theme";
@@ -62,8 +62,8 @@ function getEntryStartingAmount(entry: LogEntry, units: Units): { kind: AmountKi
 
 function EntryEditor({ entry, onDone }: { entry: LogEntry; onDone: () => void }) {
   const { requestWithSession } = useSession();
-  const { profileState } = useProfile();
-  const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
+  const { profileLoad } = useProfile();
+  const units: Units = profileLoad.status === "loaded" ? profileLoad.profile.units : "metric";
   const [start] = useState(() => getEntryStartingAmount(entry, units));
   const amount = useEntryAmount({ serving: entry.food.serving, units, start });
   const [meal, setMeal] = useState<Meal>(entry.meal);
@@ -74,14 +74,14 @@ function EntryEditor({ entry, onDone }: { entry: LogEntry; onDone: () => void })
   // An amount left as shown is not sent, so a rounded amount in ounces never changes the grams kept.
   const isAmountChanged = amount.text !== start.text || amount.kind !== start.kind;
 
-  async function send(request: () => Promise<unknown>, failure: string) {
+  async function send(request: () => Promise<unknown>, failureMessage: string) {
     setIsBusy(true);
     setError(null);
     try {
       await request();
       onDone();
     } catch {
-      setError(failure);
+      setError(failureMessage);
       setIsBusy(false);
       setIsConfirmingDelete(false);
     }
@@ -130,7 +130,7 @@ function EntryEditor({ entry, onDone }: { entry: LogEntry; onDone: () => void })
       {isConfirmingDelete && (
         <ConfirmDialog
           title="Delete entry?"
-          message={`${entry.food.name} will be removed from ${mealNames[entry.meal]}.`}
+          message={`${entry.food.name} will be removed from ${mealLabels[entry.meal]}.`}
           confirmLabel="Delete"
           isBusy={isBusy}
           onCancel={() => setIsConfirmingDelete(false)}

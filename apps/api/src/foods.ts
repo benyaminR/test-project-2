@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { ErrorCode, ErrorResponse, Food, FoodSearchResponse } from "@plate/shared";
 import type { UsdaClient } from "./usda-client";
-import { toFood, usdaFoodSchema, usdaSearchSchema } from "./usda-food";
+import { convertUsdaFood, usdaFoodSchema, usdaSearchSchema } from "./usda-food";
 
 const searchQuerySchema = z.object({ q: z.string().trim().min(1) });
 const foodParamsSchema = z.object({ fdcId: z.string().regex(/^[1-9]\d{0,9}$/).transform(Number) });
@@ -26,7 +26,7 @@ export function registerFoods(app: FastifyInstance, usdaClient: UsdaClient): voi
       request.log.warn({ err: error }, "USDA food search failed");
       return refuse(reply, 502, "food_search_unavailable");
     }
-    const body: FoodSearchResponse = { foods: found.foods.map(toFood) };
+    const body: FoodSearchResponse = { foods: found.foods.map(convertUsdaFood) };
     return body;
   });
 
@@ -42,7 +42,7 @@ export function registerFoods(app: FastifyInstance, usdaClient: UsdaClient): voi
       return refuse(reply, 502, "food_search_unavailable");
     }
     if (usdaFood === null) return refuse(reply, 404, "food_not_found");
-    const body: Food = toFood(usdaFood);
+    const body: Food = convertUsdaFood(usdaFood);
     return body;
   });
 }

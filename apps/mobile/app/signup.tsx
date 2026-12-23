@@ -7,7 +7,7 @@ import { AuthButton, AuthField, AuthScreen, AuthSwitch, FieldCard, FieldMessage,
 import { useSession } from "../src/session";
 
 type SignUpError =
-  | { field: "email"; message: string; offersLogIn?: boolean }
+  | { field: "email"; message: string; isLogInOffered?: boolean }
   | { field: "password"; message: string }
   | { field: "form"; message: string };
 
@@ -17,7 +17,7 @@ function describeSignUpError(caught: unknown): SignUpError {
   if (!(caught instanceof ApiError)) return { field: "form", message: "Can't reach the server. Try again." };
   switch (caught.code) {
     case "email_taken":
-      return { field: "email", message: "This email is already used", offersLogIn: true };
+      return { field: "email", message: "This email is already used", isLogInOffered: true };
     case "invalid_email":
       return { field: "email", message: "Enter a valid email" };
     case "password_too_short":
@@ -69,7 +69,7 @@ export default function SignUpScreen() {
       {error?.field === "email" && (
         <FieldMessage isError>
           {error.message}.
-          {error.offersLogIn && (
+          {error.isLogInOffered && (
             <Text accessibilityRole="link" onPress={goToLogIn} style={authStyles.link}>
               {" "}
               Log in instead.

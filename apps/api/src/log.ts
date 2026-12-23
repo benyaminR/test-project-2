@@ -39,7 +39,7 @@ const recentFoodsLimit = 20;
 const logQuerySchema = z.object({ date: logDateSchema });
 const entryParamsSchema = z.object({ id: z.string().regex(/^[1-9]\d{0,15}$/).transform(Number) });
 
-function toLogEntry(row: LogEntryRow): LogEntry {
+function parseLogEntryRow(row: LogEntryRow): LogEntry {
   const nutrientsPerGram = nutrientsSchema.parse(JSON.parse(row.nutrients_per_gram));
   const serving =
     row.serving_label === null || row.serving_grams === null ? null : { label: row.serving_label, grams: row.serving_grams };
@@ -90,7 +90,7 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
   app.get("/log", async (request, reply) => {
     const query = logQuerySchema.safeParse(request.query);
     if (!query.success) return refuse(reply, 400, "invalid_date");
-    const entries = findDayEntries.all(request.userId, query.data.date).map(toLogEntry);
+    const entries = findDayEntries.all(request.userId, query.data.date).map(parseLogEntryRow);
     const meals = mealSchema.options.map((meal) => {
       const mealEntries = entries.filter((entry) => entry.meal === meal);
       return { meal, entries: mealEntries, totals: sumNutrients(mealEntries.map((entry) => entry.nutrients)) };
@@ -102,7 +102,7 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
   app.get("/recent-foods", async (request) => {
     const foods = findRecentEntries
       .all(request.userId, request.userId, recentFoodsLimit)
-      .map(toLogEntry)
+      .map(parseLogEntryRow)
       .map(({ food, unit, quantity, grams }) => ({ food, unit, quantity, grams }));
     const body: RecentFoodsResponse = { foods };
     return body;
@@ -131,7 +131,7 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
     );
     const entry = findEntry.get(Number(lastInsertRowid), request.userId);
     if (entry === undefined) throw new Error("The entry just added was not found");
-    return reply.code(201).send(toLogEntry(entry));
+    return reply.code(201).send(parseLogEntryRow(entry));
   });
 
   app.patch("/log/entries/:id", async (request, reply) => {
@@ -141,13 +141,13 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
     const parsed = logEntryChangeSchema.safeParse(request.body);
     if (!parsed.success) return refuse(reply, 400, "invalid_entry");
 
-    const entry = toLogEntry(found);
+    const entry = parseLogEntryRow(found);
     const { meal = entry.meal, unit = entry.unit, quantity = entry.quantity } = parsed.data;
     const grams = calculateEntryGrams(unit, quantity, entry.food.serving);
     if (grams === null) return refuse(reply, 400, "invalid_entry");
     updateEntry.run(meal, grams, unit, quantity, entry.id, request.userId);
     const changed = findEntry.get(entry.id, request.userId);
-    return changed === undefined ? refuse(reply, 404, "entry_not_found") : toLogEntry(changed);
+    return changed === undefined ? refuse(reply, 404, "entry_not_found") : parseLogEntryRow(changed);
   });
 
   app.delete("/log/entries/:id", async (request, reply) => {

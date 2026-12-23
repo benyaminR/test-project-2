@@ -18,7 +18,7 @@ const testerProfile: Profile = {
 
 // A backend holding one account's profile and goal overrides, answering as the real routes do.
 // While `isDown`, it answers 500 to everything.
-function fakeAccount(start: { profile?: Profile; overrides?: GoalOverrides; isDown?: boolean } = {}) {
+function fakeProfileBackend(start: { profile?: Profile; overrides?: GoalOverrides; isDown?: boolean } = {}) {
   let profile = start.profile;
   let overrides = start.overrides ?? noGoalOverrides;
   let isDown = start.isDown ?? false;
@@ -85,7 +85,7 @@ async function fillProfileSetup(user: ReturnType<typeof userEvent.setup>) {
 
 describe("Set up your profile", () => {
   it("comes after signing up, and opens Today once filled", async () => {
-    const account = fakeAccount();
+    const account = fakeProfileBackend();
     const user = userEvent.setup();
     await renderApp();
 
@@ -109,7 +109,7 @@ describe("Set up your profile", () => {
   });
 
   it("comes after logging in to an account without a profile", async () => {
-    fakeAccount();
+    fakeProfileBackend();
     const user = userEvent.setup();
     await renderApp();
 
@@ -123,7 +123,7 @@ describe("Set up your profile", () => {
 
   it("does not come for an account that has a profile", async () => {
     keepSession();
-    fakeAccount({ profile: testerProfile });
+    fakeProfileBackend({ profile: testerProfile });
 
     await renderApp();
 
@@ -133,7 +133,7 @@ describe("Set up your profile", () => {
 
   it("refuses an age under 18", async () => {
     keepSession();
-    fakeAccount();
+    fakeProfileBackend();
     const user = userEvent.setup();
     await renderApp();
 
@@ -147,7 +147,7 @@ describe("Set up your profile", () => {
 
   it("takes height in ft-in and weight in lb when imperial is chosen, and stores metric", async () => {
     keepSession();
-    const account = fakeAccount();
+    const account = fakeProfileBackend();
     const user = userEvent.setup();
     await renderApp();
 
@@ -181,7 +181,7 @@ describe("Set up your profile", () => {
 
   it("keeps the typed height and weight when imperial is chosen and they are left as shown", async () => {
     keepSession();
-    const account = fakeAccount();
+    const account = fakeProfileBackend();
     const user = userEvent.setup();
     await renderApp();
 
@@ -197,7 +197,7 @@ describe("Set up your profile", () => {
 
   it("shows neither Set up your profile nor Today when the profile can't be read, and tries again", async () => {
     keepSession();
-    const account = fakeAccount({ profile: testerProfile, isDown: true });
+    const account = fakeProfileBackend({ profile: testerProfile, isDown: true });
     const user = userEvent.setup();
     await renderApp();
 
@@ -220,7 +220,7 @@ async function openSettings(user: ReturnType<typeof userEvent.setup>) {
 describe("Settings: Profile", () => {
   it("changes the weight, which updates the calculated goals", async () => {
     keepSession();
-    const account = fakeAccount({ profile: testerProfile });
+    const account = fakeProfileBackend({ profile: testerProfile });
     const user = userEvent.setup();
     await openSettings(user);
 
@@ -242,7 +242,7 @@ describe("Settings: Profile", () => {
 describe("Settings: Units", () => {
   it("shows height in ft-in and weight in lb once imperial, and saves metric", async () => {
     keepSession();
-    const account = fakeAccount({ profile: testerProfile });
+    const account = fakeProfileBackend({ profile: testerProfile });
     const user = userEvent.setup();
     await openSettings(user);
 
@@ -270,13 +270,13 @@ describe("Settings: Daily goals", () => {
     await screen.findByLabelText("Calories");
   }
 
-  function goalCard(name: string) {
-    return within(screen.getByTestId(`goal-${name}`));
+  function getTargetCard(name: string) {
+    return within(screen.getByTestId(`target-${name}`));
   }
 
   it("shows each target with its calculated value", async () => {
     keepSession();
-    fakeAccount({ profile: testerProfile });
+    fakeProfileBackend({ profile: testerProfile });
     const user = userEvent.setup();
     await openDailyGoals(user);
 
@@ -284,21 +284,21 @@ describe("Settings: Daily goals", () => {
     expect(screen.getByLabelText("Protein")).toHaveDisplayValue("108");
     expect(screen.getByLabelText("Carbs")).toHaveDisplayValue("276");
     expect(screen.getByLabelText("Fat")).toHaveDisplayValue("57");
-    expect(goalCard("calories").getByText("Calculated: 2,046 kcal")).toBeVisible();
+    expect(getTargetCard("calories").getByText("Calculated: 2,046 kcal")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Use calculated" })).toBeNull();
   });
 
   it("overrides calories, which changes the calculated fat and carbs", async () => {
     keepSession();
-    const account = fakeAccount({ profile: testerProfile });
+    const account = fakeProfileBackend({ profile: testerProfile });
     const user = userEvent.setup();
     await openDailyGoals(user);
 
     await user.clear(screen.getByLabelText("Calories"));
     await user.type(screen.getByLabelText("Calories"), "2500");
 
-    expect(goalCard("fat").getByText("Calculated: 69 g")).toBeVisible();
-    expect(goalCard("carbs").getByText("Calculated: 361 g")).toBeVisible();
+    expect(getTargetCard("fat").getByText("Calculated: 69 g")).toBeVisible();
+    expect(getTargetCard("carbs").getByText("Calculated: 361 g")).toBeVisible();
     expect(screen.getByLabelText("Fat")).toHaveDisplayValue("69");
     await user.press(screen.getByRole("button", { name: "Save" }));
 
@@ -308,13 +308,13 @@ describe("Settings: Daily goals", () => {
 
   it("brings an overridden target back with Use calculated", async () => {
     keepSession();
-    const account = fakeAccount({ profile: testerProfile, overrides: { ...noGoalOverrides, protein: 120 } });
+    const account = fakeProfileBackend({ profile: testerProfile, overrides: { ...noGoalOverrides, protein: 120 } });
     const user = userEvent.setup();
     await openDailyGoals(user);
 
     expect(screen.getByLabelText("Protein")).toHaveDisplayValue("120");
-    expect(goalCard("protein").getByText("Calculated: 108 g")).toBeVisible();
-    await user.press(goalCard("protein").getByRole("button", { name: "Use calculated" }));
+    expect(getTargetCard("protein").getByText("Calculated: 108 g")).toBeVisible();
+    await user.press(getTargetCard("protein").getByRole("button", { name: "Use calculated" }));
     expect(screen.getByLabelText("Protein")).toHaveDisplayValue("108");
     await user.press(screen.getByRole("button", { name: "Save" }));
 

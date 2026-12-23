@@ -27,18 +27,18 @@ function describeDay(day: DaySummary, mode: WeekChartMode): string {
   return `${label}, ${macroBars.map(({ key }) => `${key} ${Math.round(day[key])} g`).join(", ")}`;
 }
 
-// The days' bars: calories against a line at `calorieGoal`, or protein, carbs and fat stacked in grams.
+// The days' bars: calories against a line at `calorieTarget`, or protein, carbs and fat stacked in grams.
 // Tapping a day calls `onOpenDay` with it.
 export function WeekChart({
   days,
   mode,
-  calorieGoal,
+  calorieTarget,
   today,
   onOpenDay,
 }: {
   days: DaySummary[];
   mode: WeekChartMode;
-  calorieGoal: number;
+  calorieTarget: number;
   today: LogDate;
   onOpenDay: (date: LogDate) => void;
 }) {
@@ -49,11 +49,11 @@ export function WeekChart({
 
   const highest =
     mode === "calories"
-      ? Math.max(calorieGoal, ...days.map((day) => day.kcal))
+      ? Math.max(calorieTarget, ...days.map((day) => day.kcal))
       : Math.max(...days.map((day) => day.protein + day.carbs + day.fat));
   const scaleMax = highest > 0 ? highest * 1.1 : 100;
   const convertToY = (value: number) => plotBottom - ((plotBottom - plotTop) * value) / scaleMax;
-  const goalY = convertToY(calorieGoal);
+  const goalY = convertToY(calorieTarget);
 
   return (
     <View style={{ height: chartHeight }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -92,10 +92,10 @@ export function WeekChart({
         <View
           style={[styles.goalLabel, { top: goalY - 14 }]}
           accessible
-          accessibilityLabel={`Calorie goal, ${formatWholeNumber(calorieGoal)} kcal`}
+          accessibilityLabel={`Calorie goal, ${formatWholeNumber(calorieTarget)} kcal`}
         >
           <Text style={styles.goalTitle}>Goal</Text>
-          <Text style={styles.goalValue}>{formatWholeNumber(calorieGoal)}</Text>
+          <Text style={styles.goalValue}>{formatWholeNumber(calorieTarget)}</Text>
         </View>
       )}
       <View style={[styles.columns, { width: plotWidth }]}>

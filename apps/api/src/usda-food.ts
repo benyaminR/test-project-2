@@ -117,7 +117,7 @@ function readServing(usdaFood: UsdaFood): Serving | null {
 }
 
 // Turns a USDA food, from a search or its details, into the one shape the app reads.
-export function toFood(usdaFood: UsdaFood): Food {
+export function convertUsdaFood(usdaFood: UsdaFood): Food {
   return {
     fdcId: usdaFood.fdcId,
     name: usdaFood.description,

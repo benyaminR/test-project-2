@@ -5,15 +5,15 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type ActivityLevel, type Profile, type Sex, type WeightGoal, maximumAge, minimumAge, profileSchema } from "@plate/shared";
 import { Card, Footnote, NavBar, SectionLabel, Segmented, formStyles } from "../src/form-ui";
-import { type MeasurementTexts, formatMeasurements, formatWeightUnit, readHeightCm, readWeightKg } from "../src/measurements";
+import { type MeasurementTexts, formatMeasurements, formatBodyWeightUnit, readHeightCm, readWeightKg } from "../src/measurements";
 import { useProfile } from "../src/profile";
 import { activityChoices, sexChoices, weightGoalChoices } from "../src/profile-choices";
 import { colors } from "../src/theme";
 
 export default function ProfileScreen() {
-  const { profileState } = useProfile();
-  if (profileState.status !== "ready") return null;
-  return <ProfileForm profile={profileState.profile} />;
+  const { profileLoad } = useProfile();
+  if (profileLoad.status !== "loaded") return null;
+  return <ProfileForm profile={profileLoad.profile} />;
 }
 
 function ProfileForm({ profile }: { profile: Profile }) {
@@ -25,7 +25,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [ageText, setAgeText] = useState(String(profile.age));
   const [texts, setTexts] = useState<MeasurementTexts>(initialTexts);
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(profile.activityLevel);
-  const [goal, setGoal] = useState<WeightGoal>(profile.goal);
+  const [weightGoal, setWeightGoal] = useState<WeightGoal>(profile.goal);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -40,7 +40,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       heightCm: isHeightKept ? profile.heightCm : readHeightCm(texts, units),
       weightKg: isWeightKept ? profile.weightKg : readWeightKg(texts, units),
       activityLevel,
-      goal,
+      goal: weightGoal,
       units,
     });
     if (!parsed.success) {
@@ -99,7 +99,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
             <View style={formStyles.row}>
               <Text style={formStyles.rowLabel}>Weight</Text>
               <InlineInput label="Weight" value={texts.weight} onChange={(weight) => setTexts({ ...texts, weight })} isDecimal />
-              <Text style={formStyles.unit}>{formatWeightUnit(units)}</Text>
+              <Text style={formStyles.unit}>{formatBodyWeightUnit(units)}</Text>
             </View>
           </Card>
           {error !== null && <Footnote isError>{error}</Footnote>}
@@ -131,8 +131,8 @@ function ProfileForm({ profile }: { profile: Profile }) {
           <Card style={styles.goalCard}>
             <Segmented
               options={weightGoalChoices.map((choice) => ({ value: choice.value, label: choice.shortLabel }))}
-              value={goal}
-              onChange={setGoal}
+              value={weightGoal}
+              onChange={setWeightGoal}
               isBig
             />
           </Card>

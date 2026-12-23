@@ -46,7 +46,7 @@ const chickenBreast: Food = {
   serving: null,
 };
 
-function makeNumberedFood(fdcId: number): Food {
+function createNumberedFood(fdcId: number): Food {
   return { fdcId, name: `Food ${fdcId}`, brand: null, nutrientsPerGram: { ...noNutrients, kcal: 1 }, serving: null };
 }
 
@@ -113,7 +113,7 @@ describe("GET /recent-foods", () => {
 
   it("gives only the 20 most recent different foods", async () => {
     for (let fdcId = 1; fdcId <= 22; fdcId++) {
-      await addEntry({ date: "2026-12-22", meal: "lunch", food: makeNumberedFood(fdcId), unit: "grams", quantity: 100 });
+      await addEntry({ date: "2026-12-22", meal: "lunch", food: createNumberedFood(fdcId), unit: "grams", quantity: 100 });
     }
 
     const foods = await getRecentFoods();
@@ -124,9 +124,9 @@ describe("GET /recent-foods", () => {
 
   it("counts a food logged again as recent, ahead of foods logged since its first time", async () => {
     for (let fdcId = 1; fdcId <= 21; fdcId++) {
-      await addEntry({ date: "2026-12-22", meal: "lunch", food: makeNumberedFood(fdcId), unit: "grams", quantity: 100 });
+      await addEntry({ date: "2026-12-22", meal: "lunch", food: createNumberedFood(fdcId), unit: "grams", quantity: 100 });
     }
-    await addEntry({ date: "2026-12-23", meal: "lunch", food: makeNumberedFood(1), unit: "grams", quantity: 30 });
+    await addEntry({ date: "2026-12-23", meal: "lunch", food: createNumberedFood(1), unit: "grams", quantity: 30 });
 
     const foods = await getRecentFoods();
     expect(foods).toHaveLength(20);

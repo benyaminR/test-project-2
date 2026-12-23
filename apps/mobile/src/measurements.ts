@@ -1,4 +1,4 @@
-import { type Units, cmToFeetInches, feetInchesToCm, kgToLb, lbToKg, profileSchema } from "@plate/shared";
+import { type Units, convertCmToFeetInches, convertFeetInchesToCm, convertKgToLb, convertLbToKg, profileSchema } from "@plate/shared";
 
 // What the height and weight fields hold, as typed, in the user's units:
 // `height` in cm (metric), `feet` and `inches` (imperial), `weight` in kg or lb.
@@ -21,22 +21,22 @@ export function formatWholeNumber(value: number): string {
   return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-export function formatWeightUnit(units: Units): string {
+export function formatBodyWeightUnit(units: Units): string {
   return units === "metric" ? "kg" : "lb";
 }
 
 // "60 kg" or "132.3 lb".
-export function formatWeight(weightKg: number, units: Units): string {
-  return `${formatDecimal(units === "metric" ? weightKg : kgToLb(weightKg))} ${formatWeightUnit(units)}`;
+export function formatBodyWeight(weightKg: number, units: Units): string {
+  return `${formatDecimal(units === "metric" ? weightKg : convertKgToLb(weightKg))} ${formatBodyWeightUnit(units)}`;
 }
 
 export function formatMeasurements(heightCm: number, weightKg: number, units: Units): MeasurementTexts {
-  const { feet, inches } = cmToFeetInches(heightCm);
+  const { feet, inches } = convertCmToFeetInches(heightCm);
   return {
     height: units === "metric" ? formatDecimal(heightCm) : "",
     feet: units === "imperial" ? String(feet) : "",
     inches: units === "imperial" ? String(inches) : "",
-    weight: formatDecimal(units === "metric" ? weightKg : kgToLb(weightKg)),
+    weight: formatDecimal(units === "metric" ? weightKg : convertKgToLb(weightKg)),
   };
 }
 
@@ -59,7 +59,7 @@ export function readHeightCm(texts: MeasurementTexts, units: Units): number | nu
   } else {
     const feet = readNumber(texts.feet);
     const inches = texts.inches.trim() === "" ? 0 : readNumber(texts.inches);
-    heightCm = feet === null || inches === null ? null : roundToTenth(feetInchesToCm(feet, inches));
+    heightCm = feet === null || inches === null ? null : roundToTenth(convertFeetInchesToCm(feet, inches));
   }
   return heightCm !== null && profileSchema.shape.heightCm.safeParse(heightCm).success ? heightCm : null;
 }
@@ -68,6 +68,6 @@ export function readHeightCm(texts: MeasurementTexts, units: Units): number | nu
 export function readWeightKg(texts: MeasurementTexts, units: Units): number | null {
   const typed = readNumber(texts.weight);
   if (typed === null) return null;
-  const weightKg = units === "metric" ? typed : roundToTenth(lbToKg(typed));
+  const weightKg = units === "metric" ? typed : roundToTenth(convertLbToKg(typed));
   return profileSchema.shape.weightKg.safeParse(weightKg).success ? weightKg : null;
 }

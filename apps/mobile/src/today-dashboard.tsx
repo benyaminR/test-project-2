@@ -12,20 +12,20 @@ const ringCircumference = 2 * Math.PI * ringRadius;
 const barHeight = 8;
 
 const macros = [
-  { name: "protein", label: "Protein", color: colors.teal, background: colors.tealSoft },
-  { name: "carbs", label: "Carbs", color: colors.amber, background: colors.amberSoft },
-  { name: "fat", label: "Fat", color: colors.rose, background: colors.roseSoft },
+  { nutrient: "protein", label: "Protein", color: colors.teal, background: colors.tealSoft },
+  { nutrient: "carbs", label: "Carbs", color: colors.amber, background: colors.amberSoft },
+  { nutrient: "fat", label: "Fat", color: colors.rose, background: colors.roseSoft },
 ] as const;
 
 // The top of Today: the calories left in a ring, with eaten and goal under it, and a bar for each
 // macro, eaten against its target.
 export function TodayDashboard({ goals, totals }: { goals: GoalsResponse; totals: Nutrients }) {
-  const goal = goals.calories.value;
+  const calorieTarget = goals.calories.value;
   const eaten = Math.round(totals.kcal);
-  const left = goal - eaten;
+  const left = calorieTarget - eaten;
   const isOver = left < 0;
-  // The share of the ring drawn; full once the goal is reached.
-  const drawn = goal <= 0 || eaten >= goal ? 1 : eaten / goal;
+  // The share of the ring drawn; full once the calorie target is reached.
+  const drawn = calorieTarget <= 0 || eaten >= calorieTarget ? 1 : eaten / calorieTarget;
   const ringColor = isOver ? colors.orange : "url(#calorieRing)";
 
   return (
@@ -67,7 +67,7 @@ export function TodayDashboard({ goals, totals }: { goals: GoalsResponse; totals
         </View>
         <View style={styles.macros}>
           {macros.map((macro) => (
-            <MacroBar key={macro.name} {...macro} eaten={totals[macro.name]} target={goals[macro.name].value} />
+            <MacroBar key={macro.nutrient} {...macro} eaten={totals[macro.nutrient]} target={goals[macro.nutrient].value} />
           ))}
         </View>
       </View>
@@ -76,7 +76,7 @@ export function TodayDashboard({ goals, totals }: { goals: GoalsResponse; totals
           Eaten <Text style={styles.footValue}>{formatWholeNumber(eaten)}</Text>
         </Text>
         <Text style={styles.footText}>
-          Goal <Text style={styles.footValue}>{`${formatWholeNumber(goal)} kcal`}</Text>
+          Goal <Text style={styles.footValue}>{`${formatWholeNumber(calorieTarget)} kcal`}</Text>
         </Text>
       </View>
     </View>

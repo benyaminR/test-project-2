@@ -16,7 +16,7 @@ import { ApiError } from "../../src/api";
 import { SearchUnavailable, SheetButton, SheetHeader, useCloseAddFood } from "../../src/add-food-sheet";
 import { AmountCard, FoodHero, MacrosCard, MealPicker, SheetFootButton, getStartingAmount, useEntryAmount } from "../../src/entry-form";
 import { formatKcal } from "../../src/food-amounts";
-import { mealNames } from "../../src/meals";
+import { mealLabels } from "../../src/meals";
 import { useProfile } from "../../src/profile";
 import { useSession } from "../../src/session";
 import { colors } from "../../src/theme";
@@ -34,7 +34,7 @@ export default function FoodScreen() {
   const [load, setLoad] = useState<FoodLoad>({ status: "loading" });
 
   // Counts the times Try again was pressed, so each press loads the food again.
-  const [attempt, setAttempt] = useState(0);
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     let isCurrent = true;
@@ -49,11 +49,11 @@ export default function FoodScreen() {
     return () => {
       isCurrent = false;
     };
-  }, [fdcId, requestWithSession, attempt]);
+  }, [fdcId, requestWithSession, reloadCount]);
 
   function tryAgain() {
     setLoad({ status: "loading" });
-    setAttempt((count) => count + 1);
+    setReloadCount((count) => count + 1);
   }
 
   const meal = mealSchema.safeParse(params.meal);
@@ -97,8 +97,8 @@ function FoodEntryForm({
   onAdded: () => void;
 }) {
   const { requestWithSession } = useSession();
-  const { profileState } = useProfile();
-  const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
+  const { profileLoad } = useProfile();
+  const units: Units = profileLoad.status === "loaded" ? profileLoad.profile.units : "metric";
   const amount = useEntryAmount({ serving: food.serving, units, start: getStartingAmount(food, units) });
   const [meal, setMeal] = useState<Meal>(startMeal);
   const [isBusy, setIsBusy] = useState(false);
@@ -133,7 +133,7 @@ function FoodEntryForm({
         )}
       </ScrollView>
       <SheetFootButton
-        label={`Add to ${mealNames[meal]} · ${formatKcal(kcal)} kcal`}
+        label={`Add to ${mealLabels[meal]} · ${formatKcal(kcal)} kcal`}
         onPress={add}
         isDisabled={amount.entered === null || isBusy}
       />

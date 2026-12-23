@@ -41,7 +41,7 @@ const trailMix: Food = {
 const now = new Date(2026, 11, 23, 9, 30);
 const today = "2026-12-23";
 
-function trailMixForSnacks(grams: number): Omit<LogEntry, "id" | "nutrients"> {
+function createTrailMixForSnacks(grams: number): Omit<LogEntry, "id" | "nutrients"> {
   return { date: today, meal: "snacks", food: trailMix, unit: "grams", quantity: grams, grams };
 }
 
@@ -83,7 +83,7 @@ async function openNutrients() {
   return user;
 }
 
-async function nutrientCard(name: string) {
+async function findNutrientCard(name: string) {
   return screen.findByLabelText(`${name} daily value`);
 }
 
@@ -116,38 +116,38 @@ describe("Nutrients", () => {
   });
 
   it("shows all 16 nutrients, each with the amount eaten and the daily value of a woman of 30", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [trailMixForSnacks(100)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createTrailMixForSnacks(100)] });
 
     await openNutrients();
 
-    for (const name of allNutrients) expect(await nutrientCard(name)).toBeVisible();
-    expect(within(await nutrientCard("Iron")).getByText("9.8 / 18 mg")).toBeVisible();
-    expect(within(await nutrientCard("Iron")).getByText("54%")).toBeVisible();
-    expect(within(await nutrientCard("Vitamin B12")).getByText("2 / 2.4 µg")).toBeVisible();
-    expect(within(await nutrientCard("Vitamin B12")).getByText("83%")).toBeVisible();
-    expect(within(await nutrientCard("Sugar")).getByText("38 / 50 g")).toBeVisible();
-    expect(within(await nutrientCard("Sugar")).getByText("76%")).toBeVisible();
-    expect(within(await nutrientCard("Calcium")).getByText("0 / 1,000 mg")).toBeVisible();
-    expect(within(await nutrientCard("Calcium")).getByText("0%")).toBeVisible();
-    expect(within(await nutrientCard("Folate")).getByText("0 / 400 µg")).toBeVisible();
+    for (const name of allNutrients) expect(await findNutrientCard(name)).toBeVisible();
+    expect(within(await findNutrientCard("Iron")).getByText("9.8 / 18 mg")).toBeVisible();
+    expect(within(await findNutrientCard("Iron")).getByText("54%")).toBeVisible();
+    expect(within(await findNutrientCard("Vitamin B12")).getByText("2 / 2.4 µg")).toBeVisible();
+    expect(within(await findNutrientCard("Vitamin B12")).getByText("83%")).toBeVisible();
+    expect(within(await findNutrientCard("Sugar")).getByText("38 / 50 g")).toBeVisible();
+    expect(within(await findNutrientCard("Sugar")).getByText("76%")).toBeVisible();
+    expect(within(await findNutrientCard("Calcium")).getByText("0 / 1,000 mg")).toBeVisible();
+    expect(within(await findNutrientCard("Calcium")).getByText("0%")).toBeVisible();
+    expect(within(await findNutrientCard("Folate")).getByText("0 / 400 µg")).toBeVisible();
   });
 
   it("measures saturated fat against 10% of the calorie target", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [trailMixForSnacks(100)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createTrailMixForSnacks(100)] });
 
     await openNutrients();
 
     // 10% of 2046 kcal is 22.7 g; 14 g of it is 62%.
-    expect(within(await nutrientCard("Saturated fat")).getByText("14 / 23 g")).toBeVisible();
-    expect(within(await nutrientCard("Saturated fat")).getByText("62%")).toBeVisible();
+    expect(within(await findNutrientCard("Saturated fat")).getByText("14 / 23 g")).toBeVisible();
+    expect(within(await findNutrientCard("Saturated fat")).getByText("62%")).toBeVisible();
   });
 
   it("stops a bar at full width but shows the true percentage", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [trailMixForSnacks(100)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createTrailMixForSnacks(100)] });
 
     await openNutrients();
 
-    const vitaminC = await nutrientCard("Vitamin C");
+    const vitaminC = await findNutrientCard("Vitamin C");
     expect(within(vitaminC).getByText("96 / 75 mg")).toBeVisible();
     expect(within(vitaminC).getByText("128%")).toBeVisible();
     expect(within(vitaminC).getByRole("progressbar")).toHaveAccessibilityValue({ min: 0, max: 100, now: 100 });
@@ -156,55 +156,55 @@ describe("Nutrients", () => {
   });
 
   it("turns sodium orange past its limit, and leaves sugar and saturated fat under theirs", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [trailMixForSnacks(100)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createTrailMixForSnacks(100)] });
 
     await openNutrients();
 
-    const sodium = await nutrientCard("Sodium");
+    const sodium = await findNutrientCard("Sodium");
     expect(within(sodium).getByText("2,560 / 2,300 mg")).toBeVisible();
     expect(within(sodium).getByText("111%")).toBeVisible();
     expect(within(sodium).getByText("Over")).toBeVisible();
     expect(within(sodium).getByTestId("bar-fill")).toHaveStyle({ width: "100%", backgroundColor: colors.orange });
-    expect(within(await nutrientCard("Sugar")).getByTestId("bar-fill")).not.toHaveStyle({ backgroundColor: colors.orange });
-    expect(within(await nutrientCard("Saturated fat")).getByTestId("bar-fill")).not.toHaveStyle({ backgroundColor: colors.orange });
+    expect(within(await findNutrientCard("Sugar")).getByTestId("bar-fill")).not.toHaveStyle({ backgroundColor: colors.orange });
+    expect(within(await findNutrientCard("Saturated fat")).getByTestId("bar-fill")).not.toHaveStyle({ backgroundColor: colors.orange });
   });
 
   it("turns sugar and saturated fat orange past their limits", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [trailMixForSnacks(200)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createTrailMixForSnacks(200)] });
 
     await openNutrients();
 
     // 200 g: 76 g sugar (152%) and 28 g saturated fat (123%).
     for (const name of ["Sugar", "Saturated fat"]) {
-      const card = await nutrientCard(name);
+      const card = await findNutrientCard(name);
       expect(within(card).getByText("Over")).toBeVisible();
       expect(within(card).getByTestId("bar-fill")).toHaveStyle({ backgroundColor: colors.orange });
     }
-    expect(within(await nutrientCard("Sugar")).getByText("152%")).toBeVisible();
-    expect(within(await nutrientCard("Saturated fat")).getByText("123%")).toBeVisible();
+    expect(within(await findNutrientCard("Sugar")).getByText("152%")).toBeVisible();
+    expect(within(await findNutrientCard("Saturated fat")).getByText("123%")).toBeVisible();
   });
 
   it("uses the daily values of the user's sex and age", async () => {
-    fakeLogBackend({ profile: { ...testerProfile, sex: "male", age: 75 }, entries: [trailMixForSnacks(100)] });
+    fakeLogBackend({ profile: { ...testerProfile, sex: "male", age: 75 }, entries: [createTrailMixForSnacks(100)] });
 
     await openNutrients();
 
-    expect(within(await nutrientCard("Iron")).getByText("9.8 / 8 mg")).toBeVisible();
-    expect(within(await nutrientCard("Vitamin C")).getByText("96 / 90 mg")).toBeVisible();
-    expect(within(await nutrientCard("Vitamin C")).getByText("107%")).toBeVisible();
-    expect(within(await nutrientCard("Calcium")).getByText("0 / 1,200 mg")).toBeVisible();
-    expect(within(await nutrientCard("Vitamin D")).getByText("0 / 20 µg")).toBeVisible();
+    expect(within(await findNutrientCard("Iron")).getByText("9.8 / 8 mg")).toBeVisible();
+    expect(within(await findNutrientCard("Vitamin C")).getByText("96 / 90 mg")).toBeVisible();
+    expect(within(await findNutrientCard("Vitamin C")).getByText("107%")).toBeVisible();
+    expect(within(await findNutrientCard("Calcium")).getByText("0 / 1,200 mg")).toBeVisible();
+    expect(within(await findNutrientCard("Vitamin D")).getByText("0 / 20 µg")).toBeVisible();
   });
 
   it("says when the daily goals can't be loaded, and loads them again on Try again", async () => {
     // Two failures: Today reads the goals for its dashboard first, then Nutrients reads them.
-    fakeLogBackend({ profile: testerProfile, entries: [trailMixForSnacks(100)], goalsFailures: 2 });
+    fakeLogBackend({ profile: testerProfile, entries: [createTrailMixForSnacks(100)], goalsFailures: 2 });
     const user = await openNutrients();
 
     expect(await screen.findByText("Your daily goals couldn't be loaded.")).toBeVisible();
     await user.press(screen.getByRole("button", { name: "Try again" }));
 
-    expect(within(await nutrientCard("Saturated fat")).getByText("14 / 23 g")).toBeVisible();
+    expect(within(await findNutrientCard("Saturated fat")).getByText("14 / 23 g")).toBeVisible();
     expect(screen.queryByText("Your daily goals couldn't be loaded.")).toBeNull();
   });
 

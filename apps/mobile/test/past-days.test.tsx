@@ -6,7 +6,7 @@ import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
 
-// Calculated goal: 2,046 kcal.
+// Calculated calorie target: 2,046 kcal.
 const testerProfile: Profile = {
   sex: "female",
   age: 30,
@@ -42,11 +42,11 @@ const yesterday = "2026-12-22";
 
 type StartEntry = Omit<LogEntry, "id" | "nutrients">;
 
-function oatsFor(date: string, grams = 80): StartEntry {
+function createOatsEntry(date: string, grams = 80): StartEntry {
   return { date, meal: "breakfast", food: oats, unit: "grams", quantity: grams, grams };
 }
 
-function chickenFor(date: string, grams = 150): StartEntry {
+function createChickenEntry(date: string, grams = 150): StartEntry {
   return { date, meal: "lunch", food: chickenBreast, unit: "grams", quantity: grams, grams };
 }
 
@@ -87,7 +87,7 @@ async function openToday() {
   return user;
 }
 
-function mealCard(meal: string) {
+function getMealCard(meal: string) {
   return screen.getByLabelText(`${meal} meal`);
 }
 
@@ -99,7 +99,7 @@ async function goToYesterday(user: ReturnType<typeof userEvent.setup>) {
 
 describe("the date header", () => {
   it("shows yesterday's log with the previous arrow, and can't go past today with the next one", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [oatsFor(today), chickenFor(yesterday)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsEntry(today), createChickenEntry(yesterday)] });
     const user = await openToday();
     expect(await screen.findByText("Wed 23 Dec")).toBeVisible();
     expect(screen.getByRole("button", { name: "Next day" })).toBeDisabled();
@@ -107,22 +107,22 @@ describe("the date header", () => {
     await goToYesterday(user);
 
     expect(screen.getByRole("header", { name: "Yesterday" })).toBeVisible();
-    expect(await within(mealCard("Lunch")).findByText("240 kcal")).toBeVisible();
-    expect(within(mealCard("Breakfast")).getByText("Nothing logged yet")).toBeVisible();
+    expect(await within(getMealCard("Lunch")).findByText("240 kcal")).toBeVisible();
+    expect(within(getMealCard("Breakfast")).getByText("Nothing logged yet")).toBeVisible();
     expect(screen.getByRole("button", { name: "Next day" })).toBeEnabled();
 
     await user.press(screen.getByRole("button", { name: "Next day" }));
 
     expect(await screen.findByText("Wed 23 Dec")).toBeVisible();
     expect(screen.getByRole("header", { name: "Today" })).toBeVisible();
-    expect(await within(mealCard("Breakfast")).findByText("304 kcal")).toBeVisible();
+    expect(await within(getMealCard("Breakfast")).findByText("304 kcal")).toBeVisible();
     expect(screen.getByRole("button", { name: "Next day" })).toBeDisabled();
   });
 });
 
 describe("a past day", () => {
   it("adds food to that day only, and stays on it after adding", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, foods: [chickenBreast], entries: [oatsFor(today)] });
+    const backend = fakeLogBackend({ profile: testerProfile, foods: [chickenBreast], entries: [createOatsEntry(today)] });
     const user = await openToday();
     await goToYesterday(user);
 
@@ -144,11 +144,11 @@ describe("a past day", () => {
   });
 
   it("edits an entry of that day, and today's stays as it was", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenFor(today), chickenFor(yesterday)] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenEntry(today), createChickenEntry(yesterday)] });
     const user = await openToday();
     await goToYesterday(user);
 
-    await user.press(await within(mealCard("Lunch")).findByRole("button", { name: /^Chicken breast/ }));
+    await user.press(await within(getMealCard("Lunch")).findByRole("button", { name: /^Chicken breast/ }));
     await screen.findByRole("header", { name: "Edit entry" });
     await user.clear(screen.getByLabelText("Amount"));
     await user.type(screen.getByLabelText("Amount"), "200");
@@ -163,11 +163,11 @@ describe("a past day", () => {
   });
 
   it("deletes an entry of that day, and today's stays", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenFor(today), chickenFor(yesterday)] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenEntry(today), createChickenEntry(yesterday)] });
     const user = await openToday();
     await goToYesterday(user);
 
-    await user.press(await within(mealCard("Lunch")).findByRole("button", { name: /^Chicken breast/ }));
+    await user.press(await within(getMealCard("Lunch")).findByRole("button", { name: /^Chicken breast/ }));
     await screen.findByRole("header", { name: "Edit entry" });
     await user.press(screen.getByRole("button", { name: "Delete entry" }));
     await user.press(within(screen.getByLabelText("Delete entry?")).getByRole("button", { name: "Delete" }));
@@ -178,7 +178,7 @@ describe("a past day", () => {
   });
 
   it("goes back to today with the Today link", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [oatsFor(today)] });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsEntry(today)] });
     const user = await openToday();
     expect(screen.queryByRole("link", { name: "Today" })).toBeNull();
     await goToYesterday(user);
@@ -188,14 +188,14 @@ describe("a past day", () => {
     await user.press(screen.getByRole("link", { name: "Today" }));
 
     expect(await screen.findByText("Wed 23 Dec")).toBeVisible();
-    expect(await within(mealCard("Breakfast")).findByText("304 kcal")).toBeVisible();
+    expect(await within(getMealCard("Breakfast")).findByText("304 kcal")).toBeVisible();
     expect(screen.queryByRole("link", { name: "Today" })).toBeNull();
   });
 });
 
 describe("the calendar", () => {
   it("opens any past day, and no future day", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenFor("2026-12-05"), oatsFor("2026-11-30")] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenEntry("2026-12-05"), createOatsEntry("2026-11-30")] });
     const user = await openToday();
 
     await user.press(screen.getByRole("button", { name: "Pick a date" }));
@@ -210,7 +210,7 @@ describe("the calendar", () => {
     expect(screen.queryByLabelText("Calendar")).toBeNull();
     expect(await screen.findByText("Sat 5 Dec")).toBeVisible();
     expect(screen.getByRole("header", { name: "Saturday" })).toBeVisible();
-    expect(await within(mealCard("Lunch")).findByText("240 kcal")).toBeVisible();
+    expect(await within(getMealCard("Lunch")).findByText("240 kcal")).toBeVisible();
 
     await user.press(screen.getByRole("button", { name: "Pick a date" }));
     await user.press(within(await screen.findByLabelText("Calendar")).getByRole("button", { name: "Previous month" }));
@@ -218,7 +218,7 @@ describe("the calendar", () => {
     await user.press(within(screen.getByLabelText("Calendar")).getByRole("button", { name: "Mon 30 Nov" }));
 
     expect(await screen.findByText("Mon 30 Nov")).toBeVisible();
-    expect(await within(mealCard("Breakfast")).findByText("304 kcal")).toBeVisible();
+    expect(await within(getMealCard("Breakfast")).findByText("304 kcal")).toBeVisible();
     expect(backend.requests.some(({ path }) => path === "/log?date=2026-11-30")).toBe(true);
   });
 
@@ -236,7 +236,7 @@ describe("History", () => {
   // Sun 20 Dec: 150 g of chicken and 80 g of oats, 544 kcal, 56.9 g protein, 54.4 g carbs, 10.6 g fat.
   // Wed 23 Dec: 200 g of chicken, 320 kcal, 62 g protein, 0 g carbs, 7.2 g fat.
   // Wed 16 Dec is before the 7 days and isn't shown.
-  const weekEntries = [oatsFor("2026-12-16"), chickenFor("2026-12-20"), oatsFor("2026-12-20"), chickenFor(today, 200)];
+  const weekEntries = [createOatsEntry("2026-12-16"), createChickenEntry("2026-12-20"), createOatsEntry("2026-12-20"), createChickenEntry(today, 200)];
 
   async function openHistory() {
     const user = userEvent.setup();
@@ -287,8 +287,8 @@ describe("History", () => {
 
     expect(await screen.findByText("Sun 20 Dec")).toBeVisible();
     expect(screen.getByRole("header", { name: "Sunday" })).toBeVisible();
-    expect(await within(mealCard("Lunch")).findByText("240 kcal")).toBeVisible();
-    expect(within(mealCard("Breakfast")).getByText("304 kcal")).toBeVisible();
+    expect(await within(getMealCard("Lunch")).findByText("240 kcal")).toBeVisible();
+    expect(within(getMealCard("Breakfast")).getByText("304 kcal")).toBeVisible();
     expect(backend.requests.some(({ path }) => path === "/log?date=2026-12-20")).toBe(true);
   });
 
@@ -303,6 +303,6 @@ describe("History", () => {
 
     expect(await screen.findByRole("header", { name: "Today" })).toBeVisible();
     expect(screen.getByText("Wed 23 Dec")).toBeVisible();
-    expect(await within(mealCard("Lunch")).findByText("320 kcal")).toBeVisible();
+    expect(await within(getMealCard("Lunch")).findByText("320 kcal")).toBeVisible();
   });
 });

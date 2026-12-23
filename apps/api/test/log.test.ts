@@ -82,7 +82,7 @@ describe("log routes", () => {
     return app.inject({ method: "DELETE", url: `/log/entries/${id}`, headers: as });
   }
 
-  function mealOf(log: DayLog, meal: string): MealLog {
+  function findMeal(log: DayLog, meal: string): MealLog {
     const found = log.meals.find((each) => each.meal === meal);
     if (found === undefined) throw new Error(`The log has no ${meal}`);
     return found;
@@ -96,7 +96,7 @@ describe("log routes", () => {
       expect(added.json()).toMatchObject({ date, meal: "lunch", grams: 150, nutrients: { kcal: 240 } });
 
       const log = (await getLog()).json();
-      const lunch = mealOf(log, "lunch");
+      const lunch = findMeal(log, "lunch");
       expect(lunch.entries).toHaveLength(1);
       expect(lunch.entries[0]).toMatchObject({ food: { name: "Chicken breast, roasted" }, grams: 150, nutrients: { kcal: 240 } });
       expect(lunch.totals.kcal).toBe(240);
@@ -108,7 +108,7 @@ describe("log routes", () => {
 
       expect(added.statusCode).toBe(201);
       expect(added.json()).toMatchObject({ unit: "servings", quantity: 2, grams: 80, nutrients: { kcal: 304 } });
-      expect(mealOf((await getLog()).json(), "breakfast").entries[0]).toMatchObject({ grams: 80, unit: "servings", quantity: 2 });
+      expect(findMeal((await getLog()).json(), "breakfast").entries[0]).toMatchObject({ grams: 80, unit: "servings", quantity: 2 });
     });
 
     it("refuses servings of a food that has no serving", async () => {
@@ -153,9 +153,9 @@ describe("log routes", () => {
 
       const log = (await getLog()).json();
 
-      expect(mealOf(log, "breakfast").totals.kcal).toBeCloseTo(304);
-      expect(mealOf(log, "lunch").totals.kcal).toBeCloseTo(320);
-      expect(mealOf(log, "lunch").totals.sodium).toBeCloseTo(148);
+      expect(findMeal(log, "breakfast").totals.kcal).toBeCloseTo(304);
+      expect(findMeal(log, "lunch").totals.kcal).toBeCloseTo(320);
+      expect(findMeal(log, "lunch").totals.sodium).toBeCloseTo(148);
       expect(log.totals.kcal).toBeCloseTo(624);
       expect(log.totals.protein).toBeCloseTo(72.4);
     });
@@ -192,11 +192,11 @@ describe("log routes", () => {
 
       const log = (await getLog()).json();
 
-      expect(mealOf(log, "lunch").entries[0]).toMatchObject({
+      expect(findMeal(log, "lunch").entries[0]).toMatchObject({
         food: { fdcId: 171477, nutrientsPerGram: chickenBreast.nutrientsPerGram },
         nutrients: { kcal: 240 },
       });
-      expect(mealOf(log, "lunch").totals.kcal).toBe(240);
+      expect(findMeal(log, "lunch").totals.kcal).toBe(240);
       expect(askedFoods).toEqual([]);
     });
   });
@@ -209,7 +209,7 @@ describe("log routes", () => {
 
       expect(changed.statusCode).toBe(200);
       expect(changed.json()).toMatchObject({ id, grams: 200, nutrients: { kcal: 320 } });
-      expect(mealOf((await getLog()).json(), "lunch").totals.kcal).toBe(320);
+      expect(findMeal((await getLog()).json(), "lunch").totals.kcal).toBe(320);
     });
 
     it("moves the entry to another meal, out of the first one's subtotal", async () => {
@@ -218,10 +218,10 @@ describe("log routes", () => {
       await changeEntry(id, { meal: "dinner" });
 
       const log = (await getLog()).json();
-      expect(mealOf(log, "lunch").entries).toHaveLength(0);
-      expect(mealOf(log, "lunch").totals.kcal).toBe(0);
-      expect(mealOf(log, "dinner").entries[0]).toMatchObject({ id, grams: 150 });
-      expect(mealOf(log, "dinner").totals.kcal).toBe(240);
+      expect(findMeal(log, "lunch").entries).toHaveLength(0);
+      expect(findMeal(log, "lunch").totals.kcal).toBe(0);
+      expect(findMeal(log, "dinner").entries[0]).toMatchObject({ id, grams: 150 });
+      expect(findMeal(log, "dinner").totals.kcal).toBe(240);
     });
 
     it("switches the amount to servings, storing the serving's grams × the quantity", async () => {
@@ -254,7 +254,7 @@ describe("log routes", () => {
 
       expect(response.statusCode).toBe(204);
       const log = (await getLog()).json();
-      expect(mealOf(log, "lunch").entries).toHaveLength(0);
+      expect(findMeal(log, "lunch").entries).toHaveLength(0);
       expect(log.totals.kcal).toBe(0);
     });
 
@@ -274,7 +274,7 @@ describe("log routes", () => {
       expect(changed.json()).toEqual({ error: "entry_not_found" });
       expect((await deleteEntry(id, other)).statusCode).toBe(404);
 
-      expect(mealOf((await getLog()).json(), "lunch").entries[0]).toMatchObject({ id, grams: 150 });
+      expect(findMeal((await getLog()).json(), "lunch").entries[0]).toMatchObject({ id, grams: 150 });
     });
   });
 

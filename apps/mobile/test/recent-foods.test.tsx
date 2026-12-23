@@ -40,7 +40,7 @@ const now = new Date(2026, 11, 23, 9, 30);
 const today = "2026-12-23";
 const yesterday = "2026-12-22";
 
-function makeEntry(food: Food, grams: number, date = yesterday): Omit<LogEntry, "id" | "nutrients"> {
+function createEntry(food: Food, grams: number, date = yesterday): Omit<LogEntry, "id" | "nutrients"> {
   return { date, meal: "breakfast", food, unit: "grams", quantity: grams, grams };
 }
 
@@ -90,7 +90,7 @@ describe("Recent foods in Add food", () => {
   it("shows a food logged earlier under Recent, once, with its last amount and kcal", async () => {
     fakeLogBackend({
       profile: testerProfile,
-      entries: [makeEntry(oats, 40, "2026-12-20"), makeEntry(chickenBreast, 150), makeEntry(oats, 80)],
+      entries: [createEntry(oats, 40, "2026-12-20"), createEntry(chickenBreast, 150), createEntry(oats, 80)],
     });
     await openAddFood("Lunch");
 
@@ -113,7 +113,7 @@ describe("Recent foods in Add food", () => {
       nutrientsPerGram: { ...noNutrients, kcal: 1 },
       serving: null,
     }));
-    fakeLogBackend({ profile: testerProfile, entries: foods.map((food) => makeEntry(food, 100)) });
+    fakeLogBackend({ profile: testerProfile, entries: foods.map((food) => createEntry(food, 100)) });
     await openAddFood("Lunch");
 
     await screen.findByRole("button", { name: "Add Food 22, 100 g, 100 kcal again" });
@@ -122,7 +122,7 @@ describe("Recent foods in Add food", () => {
   });
 
   it("hides Recent while the search field has text", async () => {
-    fakeLogBackend({ profile: testerProfile, entries: [makeEntry(oats, 80)], foods: [chickenBreast] });
+    fakeLogBackend({ profile: testerProfile, entries: [createEntry(oats, 80)], foods: [chickenBreast] });
     const user = await openAddFood("Lunch");
     await screen.findByRole("button", { name: /^Add Oats/ });
 
@@ -152,7 +152,7 @@ describe("Recent foods in Add food", () => {
   });
 
   it("adds it to the day Add food was opened for, and goes back to Today", async () => {
-    const backend = fakeLogBackend({ profile: testerProfile, entries: [makeEntry(chickenBreast, 150)] });
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createEntry(chickenBreast, 150)] });
     const user = userEvent.setup();
     await renderRouter("./app", { initialUrl: "/" });
     await screen.findByRole("button", { name: "Add food to Dinner" });

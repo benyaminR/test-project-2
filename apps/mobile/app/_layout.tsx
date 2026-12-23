@@ -20,8 +20,8 @@ export default function RootLayout() {
 // True while the app does not yet know which screens to show: the kept session, then its profile.
 function useIsStarting(): boolean {
   const { session, isLoading } = useSession();
-  const { profileState } = useProfile();
-  return isLoading || (session !== null && profileState.status === "loading");
+  const { profileLoad } = useProfile();
+  return isLoading || (session !== null && profileLoad.status === "loading");
 }
 
 // Keeps the splash screen up until the kept session and its profile have been read, so neither
@@ -34,15 +34,15 @@ function SplashScreenController() {
 
 function RootNavigator() {
   const { session } = useSession();
-  const { profileState } = useProfile();
+  const { profileLoad } = useProfile();
   const isStarting = useIsStarting();
 
   // Nothing to show until the profile is read: a new account must not see Today before its profile.
   if (isStarting) return null;
 
-  const isProfileNeeded = session !== null && profileState.status === "missing";
-  const isProfileUnavailable = session !== null && profileState.status === "unavailable";
-  const isSetUp = session !== null && profileState.status === "ready";
+  const isProfileNeeded = session !== null && profileLoad.status === "missing";
+  const isProfileUnavailable = session !== null && profileLoad.status === "failed";
+  const isSetUp = session !== null && profileLoad.status === "loaded";
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

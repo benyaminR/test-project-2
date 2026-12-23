@@ -1,31 +1,31 @@
 import { z } from "zod";
 
-const amount = z.number().nonnegative();
+const amountSchema = z.number().nonnegative();
 
 // A food's nutrients for some weight: kcal; grams of protein, carbs, fat, fiber, sugar and saturated
 // fat; mg of sodium, potassium, calcium, iron, magnesium, zinc, vitamin C and vitamin E; µg of
 // vitamin A (RAE), vitamin D, vitamin K, vitamin B12 and folate (DFE).
 export const nutrientsSchema = z.object({
-  kcal: amount,
-  protein: amount,
-  carbs: amount,
-  fat: amount,
-  fiber: amount,
-  sugar: amount,
-  saturatedFat: amount,
-  sodium: amount,
-  potassium: amount,
-  calcium: amount,
-  iron: amount,
-  magnesium: amount,
-  zinc: amount,
-  vitaminA: amount,
-  vitaminC: amount,
-  vitaminD: amount,
-  vitaminE: amount,
-  vitaminK: amount,
-  vitaminB12: amount,
-  folate: amount,
+  kcal: amountSchema,
+  protein: amountSchema,
+  carbs: amountSchema,
+  fat: amountSchema,
+  fiber: amountSchema,
+  sugar: amountSchema,
+  saturatedFat: amountSchema,
+  sodium: amountSchema,
+  potassium: amountSchema,
+  calcium: amountSchema,
+  iron: amountSchema,
+  magnesium: amountSchema,
+  zinc: amountSchema,
+  vitaminA: amountSchema,
+  vitaminC: amountSchema,
+  vitaminD: amountSchema,
+  vitaminE: amountSchema,
+  vitaminK: amountSchema,
+  vitaminB12: amountSchema,
+  folate: amountSchema,
 });
 
 export type Nutrients = z.infer<typeof nutrientsSchema>;
