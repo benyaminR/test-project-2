@@ -9,8 +9,12 @@ export const colors = {
   accentSoft: "#EEEEFB",
   teal: "#12A594",
   tealSoft: "#E3F5F2",
+  amber: "#E8A317",
+  amberSoft: "#FCF1DC",
   rose: "#E5484D",
   roseSoft: "#FCE7E8",
+  orange: "#F2700F",
+  orangeSoft: "#FEEBDC",
   fill: "#F0EFEB",
 };
 

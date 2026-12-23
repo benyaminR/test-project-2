@@ -2,9 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
 import { type AppDatabase, openDatabase } from "../src/database";
-import type { UsdaClient } from "../src/usda-client";
-
-const fakeUsdaClient: UsdaClient = { apiKey: undefined };
+import { fakeUsdaClient } from "./support/fake-usda-client";
 
 describe("auth routes", () => {
   let app: FastifyInstance;
@@ -12,7 +10,7 @@ describe("auth routes", () => {
 
   beforeEach(() => {
     database = openDatabase(":memory:");
-    app = buildApp({ database, usdaClient: fakeUsdaClient });
+    app = buildApp({ database, usdaClient: fakeUsdaClient() });
   });
 
   afterEach(async () => {

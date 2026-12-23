@@ -3,15 +3,13 @@ import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
 import { openDatabase } from "../src/database";
 import { seedTestData } from "../src/seed";
-import type { UsdaClient } from "../src/usda-client";
-
-const fakeUsdaClient: UsdaClient = { apiKey: undefined };
+import { fakeUsdaClient } from "./support/fake-usda-client";
 
 describe("seedTestData", () => {
   let app: FastifyInstance;
 
   beforeEach(() => {
-    app = buildApp({ database: openDatabase(":memory:"), usdaClient: fakeUsdaClient });
+    app = buildApp({ database: openDatabase(":memory:"), usdaClient: fakeUsdaClient() });
   });
 
   afterEach(async () => {
