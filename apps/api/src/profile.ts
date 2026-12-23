@@ -56,7 +56,7 @@ export function registerProfile(app: FastifyInstance, database: AppDatabase): vo
   }
 
   // The goals are worked out on every read, so a profile change reaches every target not overridden.
-  function readGoals(profile: Profile, userId: number): GoalsResponse {
+  function calculateUserGoals(profile: Profile, userId: number): GoalsResponse {
     return calculateGoals(profile, findOverrides.get(userId) ?? noGoalOverrides);
   }
 
@@ -77,7 +77,7 @@ export function registerProfile(app: FastifyInstance, database: AppDatabase): vo
   app.get("/goals", async (request, reply) => {
     const profile = readProfile(request.userId);
     if (profile === undefined) return refuse(reply, 404, "no_profile");
-    return readGoals(profile, request.userId);
+    return calculateUserGoals(profile, request.userId);
   });
 
   app.put("/goals", async (request, reply) => {
@@ -87,6 +87,6 @@ export function registerProfile(app: FastifyInstance, database: AppDatabase): vo
     if (profile === undefined) return refuse(reply, 404, "no_profile");
     const { calories, protein, carbs, fat } = parsed.data;
     saveOverrides.run(request.userId, calories, protein, carbs, fat);
-    return readGoals(profile, request.userId);
+    return calculateUserGoals(profile, request.userId);
   });
 }

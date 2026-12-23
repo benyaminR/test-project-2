@@ -90,7 +90,7 @@ function GoalsForm({ profile, savedOverrides }: { profile: Profile; savedOverrid
   // Worked out as the user types, so an overridden calorie target shows its fat and carbs at once.
   const goals = calculateGoals(profile, overrides);
 
-  function type(name: TargetName, text: string) {
+  function changeDraft(name: TargetName, text: string) {
     const digits = text.replace(/[^0-9]/g, "");
     setDrafts({ ...drafts, [name]: digits });
     setOverrides({ ...overrides, [name]: digits === "" ? null : Number(digits) });
@@ -132,7 +132,7 @@ function GoalsForm({ profile, savedOverrides }: { profile: Profile; savedOverrid
                   <TextInput
                     accessibilityLabel={label}
                     value={drafts[name] ?? String(target.value)}
-                    onChangeText={(text) => type(name, text)}
+                    onChangeText={(text) => changeDraft(name, text)}
                     keyboardType="number-pad"
                     style={styles.input}
                   />

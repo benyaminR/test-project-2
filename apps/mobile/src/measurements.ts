@@ -21,16 +21,16 @@ export function formatWholeNumber(value: number): string {
   return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-export function weightUnit(units: Units): string {
+export function formatWeightUnit(units: Units): string {
   return units === "metric" ? "kg" : "lb";
 }
 
 // "60 kg" or "132.3 lb".
 export function formatWeight(weightKg: number, units: Units): string {
-  return `${formatDecimal(units === "metric" ? weightKg : kgToLb(weightKg))} ${weightUnit(units)}`;
+  return `${formatDecimal(units === "metric" ? weightKg : kgToLb(weightKg))} ${formatWeightUnit(units)}`;
 }
 
-export function measurementTexts(heightCm: number, weightKg: number, units: Units): MeasurementTexts {
+export function formatMeasurements(heightCm: number, weightKg: number, units: Units): MeasurementTexts {
   const { feet, inches } = cmToFeetInches(heightCm);
   return {
     height: units === "metric" ? formatDecimal(heightCm) : "",

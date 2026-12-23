@@ -15,6 +15,8 @@ interface ProfileContextValue {
   profileState: ProfileState;
   // Saves the profile on the backend, then keeps it here.
   saveProfile: (profile: Profile) => Promise<void>;
+  // Reads the profile again, after it could not be read.
+  reloadProfile: () => void;
 }
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -25,6 +27,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   // What was read, with the session it was read for, so another user's profile is never shown.
   const [read, setRead] = useState<{ token: string; state: ProfileState } | null>(null);
   const token = session?.token ?? null;
+  // Counts the reloads, so each one reads the profile again.
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
     if (token === null) return;
@@ -44,7 +48,12 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return () => {
       isCurrent = false;
     };
-  }, [token, requestWithSession]);
+  }, [token, requestWithSession, reloadCount]);
+
+  const reloadProfile = useCallback(() => {
+    setRead(null);
+    setReloadCount((count) => count + 1);
+  }, []);
 
   const saveProfile = useCallback(
     async (profile: Profile) => {
@@ -56,8 +65,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => {
     const profileState: ProfileState = read !== null && read.token === token ? read.state : { status: "loading" };
-    return { profileState, saveProfile };
-  }, [read, token, saveProfile]);
+    return { profileState, saveProfile, reloadProfile };
+  }, [read, token, saveProfile, reloadProfile]);
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }

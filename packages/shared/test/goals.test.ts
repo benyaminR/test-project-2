@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type GoalOverrides, type Profile, calculateGoals } from "../src";
-
-const noOverrides: GoalOverrides = { calories: null, protein: null, carbs: null, fat: null };
+import { type GoalOverrides, type Profile, calculateGoals, noGoalOverrides } from "../src";
 
 const tester: Profile = {
   sex: "female",
@@ -13,7 +11,7 @@ const tester: Profile = {
   units: "metric",
 };
 
-function values(profile: Profile, overrides: GoalOverrides = noOverrides) {
+function values(profile: Profile, overrides: GoalOverrides = noGoalOverrides) {
   const goals = calculateGoals(profile, overrides);
   return { calories: goals.calories.value, protein: goals.protein.value, carbs: goals.carbs.value, fat: goals.fat.value };
 }
@@ -24,7 +22,7 @@ describe("calculateGoals", () => {
   });
 
   it("marks every target as calculated when nothing is overridden", () => {
-    expect(calculateGoals(tester, noOverrides).calories).toEqual({ value: 2046, calculated: 2046, isOverridden: false });
+    expect(calculateGoals(tester, noGoalOverrides).calories).toEqual({ value: 2046, calculated: 2046, isOverridden: false });
   });
 
   it("works out a man's target with +5 and the activity factor", () => {
@@ -65,18 +63,18 @@ describe("calculateGoals", () => {
 
   it("works fat and carbs out from an overridden calorie target", () => {
     // fat 2500 × 0.25 ÷ 9 = 69.4; carbs (2500 − 432 − 625) ÷ 4 = 360.75.
-    const goals = calculateGoals(tester, { ...noOverrides, calories: 2500 });
+    const goals = calculateGoals(tester, { ...noGoalOverrides, calories: 2500 });
     expect(goals.calories).toEqual({ value: 2500, calculated: 2046, isOverridden: true });
     expect(goals.fat).toEqual({ value: 69, calculated: 69, isOverridden: false });
     expect(goals.carbs).toEqual({ value: 361, calculated: 361, isOverridden: false });
   });
 
   it("keeps an overridden macro as set, and shows its calculated value beside it", () => {
-    const goals = calculateGoals(tester, { ...noOverrides, protein: 120 });
+    const goals = calculateGoals(tester, { ...noGoalOverrides, protein: 120 });
     expect(goals.protein).toEqual({ value: 120, calculated: 108, isOverridden: true });
   });
 
   it("never gives carbs below 0", () => {
-    expect(values(tester, { ...noOverrides, calories: 1000, protein: 300 }).carbs).toBe(0);
+    expect(values(tester, { ...noGoalOverrides, calories: 1000, protein: 300 }).carbs).toBe(0);
   });
 });

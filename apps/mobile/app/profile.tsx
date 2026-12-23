@@ -5,7 +5,7 @@ import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInpu
 import { SafeAreaView } from "react-native-safe-area-context";
 import { type ActivityLevel, type Profile, type Sex, type WeightGoal, maximumAge, minimumAge, profileSchema } from "@plate/shared";
 import { Card, Footnote, NavBar, SectionLabel, Segmented, formStyles } from "../src/form-ui";
-import { type MeasurementTexts, measurementTexts, readHeightCm, readWeightKg, weightUnit } from "../src/measurements";
+import { type MeasurementTexts, formatMeasurements, formatWeightUnit, readHeightCm, readWeightKg } from "../src/measurements";
 import { useProfile } from "../src/profile";
 import { activityChoices, sexChoices, weightGoalChoices } from "../src/profile-choices";
 import { colors } from "../src/theme";
@@ -20,7 +20,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const router = useRouter();
   const { saveProfile } = useProfile();
   const { units } = profile;
-  const initialTexts = measurementTexts(profile.heightCm, profile.weightKg, units);
+  const initialTexts = formatMeasurements(profile.heightCm, profile.weightKg, units);
   const [sex, setSex] = useState<Sex>(profile.sex);
   const [ageText, setAgeText] = useState(String(profile.age));
   const [texts, setTexts] = useState<MeasurementTexts>(initialTexts);
@@ -99,7 +99,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
             <View style={formStyles.row}>
               <Text style={formStyles.rowLabel}>Weight</Text>
               <InlineInput label="Weight" value={texts.weight} onChange={(weight) => setTexts({ ...texts, weight })} isDecimal />
-              <Text style={formStyles.unit}>{weightUnit(units)}</Text>
+              <Text style={formStyles.unit}>{formatWeightUnit(units)}</Text>
             </View>
           </Card>
           {error !== null && <Footnote isError>{error}</Footnote>}

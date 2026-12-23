@@ -18,14 +18,14 @@ import { Card, Segmented } from "../src/form-ui";
 import {
   type MeasurementTexts,
   emptyMeasurementTexts,
+  formatMeasurements,
+  formatWeightUnit,
   formatWholeNumber,
-  measurementTexts,
   readHeightCm,
   readWeightKg,
-  weightUnit,
 } from "../src/measurements";
 import { useProfile } from "../src/profile";
-import { activityChoices, unitsChoices, weightGoalChoices, weightGoalHint } from "../src/profile-choices";
+import { activityChoices, describeWeightGoal, unitsChoices, weightGoalChoices } from "../src/profile-choices";
 import { cardShadow, colors } from "../src/theme";
 
 const stepCount = 4;
@@ -53,10 +53,19 @@ export default function ProfileSetupScreen() {
   const [units, setUnits] = useState<Units>("metric");
   const [isBusy, setIsBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // The height and weight as they were before the units were switched, with the fields they were
+  // converted to: a field left as converted keeps its metric value, so switching never drifts it.
+  const [converted, setConverted] = useState<{ texts: MeasurementTexts; heightCm: number; weightKg: number } | null>(null);
 
   const age = readAge(ageText);
-  const heightCm = readHeightCm(texts, units);
-  const weightKg = readWeightKg(texts, units);
+  const isHeightConverted =
+    converted !== null &&
+    texts.height === converted.texts.height &&
+    texts.feet === converted.texts.feet &&
+    texts.inches === converted.texts.inches;
+  const isWeightConverted = converted !== null && texts.weight === converted.texts.weight;
+  const heightCm = isHeightConverted ? converted.heightCm : readHeightCm(texts, units);
+  const weightKg = isWeightConverted ? converted.weightKg : readWeightKg(texts, units);
   const parsed = profileSchema.safeParse({ sex, age, heightCm, weightKg, activityLevel, goal, units });
   const profile: Profile | null = parsed.success ? parsed.data : null;
 
@@ -70,7 +79,14 @@ export default function ProfileSetupScreen() {
   // The typed height and weight follow the units, so they mean the same once switched.
   function changeUnits(next: Units) {
     if (next === units) return;
-    setTexts(heightCm !== null && weightKg !== null ? measurementTexts(heightCm, weightKg, next) : emptyMeasurementTexts);
+    if (heightCm !== null && weightKg !== null) {
+      const nextTexts = formatMeasurements(heightCm, weightKg, next);
+      setTexts(nextTexts);
+      setConverted({ texts: nextTexts, heightCm, weightKg });
+    } else {
+      setTexts(emptyMeasurementTexts);
+      setConverted(null);
+    }
     setUnits(next);
   }
 
@@ -80,7 +96,7 @@ export default function ProfileSetupScreen() {
     setAgeText(String(Math.min(maximumAge, Math.max(minimumAge, next))));
   }
 
-  async function next() {
+  async function goToNextStep() {
     if (step < stepCount) {
       setStep(step + 1);
       return;
@@ -185,7 +201,7 @@ export default function ProfileSetupScreen() {
                 <Text style={styles.measureLabel}>Weight</Text>
                 <View style={styles.bigNumber}>
                   <BigInput label="Weight" value={texts.weight} onChange={(weight) => setTexts({ ...texts, weight })} isDecimal />
-                  <Text style={styles.bigUnit}>{weightUnit(units)}</Text>
+                  <Text style={styles.bigUnit}>{formatWeightUnit(units)}</Text>
                 </View>
               </Card>
             </>
@@ -213,7 +229,7 @@ export default function ProfileSetupScreen() {
                 <ChoiceCard
                   key={choice.value}
                   label={choice.label}
-                  hint={weightGoalHint(choice.value, units)}
+                  hint={describeWeightGoal(choice.value, units)}
                   isOn={goal === choice.value}
                   onPress={() => setGoal(choice.value)}
                 />
@@ -246,7 +262,7 @@ export default function ProfileSetupScreen() {
             accessibilityRole="button"
             accessibilityState={{ disabled: !isStepDone || isBusy, busy: isBusy }}
             disabled={!isStepDone || isBusy}
-            onPress={next}
+            onPress={goToNextStep}
             style={({ pressed }) => [styles.button, styles.nextButton, (!isStepDone || isBusy) && styles.disabled, pressed && styles.pressed]}
           >
             <Text style={styles.buttonLabel}>{step < stepCount ? "Next" : "Start tracking"}</Text>
@@ -553,6 +569,7 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: 20,
     backgroundColor: colors.accent,
+    backgroundImage: "linear-gradient(145deg, #6D6AF0, #4E4BC9)",
   },
   summaryKicker: {
     fontSize: 13,

@@ -1,5 +1,6 @@
 import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen } from "expo-router/testing-library";
+import { type Profile, calculateGoals, noGoalOverrides } from "@plate/shared";
 import { type FakeRequest, fakeBackend } from "./support/fake-backend";
 import { fakeSecureStore, secureStoreItems } from "./support/fake-secure-store";
 
@@ -14,6 +15,29 @@ function keepSession(token: string, email: string) {
   secureStoreItems.set("session", JSON.stringify({ token, email }));
 }
 
+const testerProfile: Profile = {
+  sex: "female",
+  age: 30,
+  heightCm: 165,
+  weightKg: 60,
+  activityLevel: "moderate",
+  goal: "keep",
+  units: "metric",
+};
+
+function isProfileRead(request: FakeRequest): boolean {
+  return request.method === "GET" && (request.path === "/profile" || request.path === "/goals");
+}
+
+// A backend whose account has its profile set up, so the app goes on to Today; every other request
+// gets `answer`.
+function fakeSetUpBackend(answer: (request: FakeRequest) => { status: number; body?: unknown }) {
+  return fakeBackend((request) => {
+    if (!isProfileRead(request)) return answer(request);
+    return { status: 200, body: request.path === "/profile" ? testerProfile : calculateGoals(testerProfile, noGoalOverrides) };
+  });
+}
+
 async function fillIn(user: ReturnType<typeof userEvent.setup>, email: string, password: string) {
   await user.type(await screen.findByLabelText("Email"), email);
   await user.type(screen.getByLabelText("Password"), password);
@@ -26,7 +50,7 @@ beforeEach(() => {
 
 describe("signing up", () => {
   it("logs the new user in and keeps the token", async () => {
-    const requests = fakeBackend(() => ({ status: 201, body: { token: "new-token", email: "new1@example.com" } }));
+    const requests = fakeSetUpBackend(() => ({ status: 201, body: { token: "new-token", email: "new1@example.com" } }));
     const user = userEvent.setup();
     await renderApp();
 
@@ -35,13 +59,13 @@ describe("signing up", () => {
     await user.press(screen.getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByRole("header", { name: "Today" })).toBeVisible();
-    expect(requests[0]).toEqual(
+    expect(requests.filter((request) => !isProfileRead(request))).toEqual([
       expect.objectContaining<Partial<FakeRequest>>({
         method: "POST",
         path: "/auth/signup",
         body: { email: "new1@example.com", password: "longenough" },
       }),
-    );
+    ]);
     expect(fakeSecureStore.setItemAsync).toHaveBeenCalledWith("session", expect.stringContaining("new-token"));
   });
 
@@ -88,7 +112,7 @@ describe("signing up", () => {
 
 describe("logging in", () => {
   it("opens Today for the right email and password", async () => {
-    const requests = fakeBackend(() => ({ status: 200, body: { token: "tester-token", email: "tester@example.com" } }));
+    const requests = fakeSetUpBackend(() => ({ status: 200, body: { token: "tester-token", email: "tester@example.com" } }));
     const user = userEvent.setup();
     await renderApp();
 
@@ -132,7 +156,7 @@ describe("logging in", () => {
 describe("staying logged in", () => {
   it("opens on Today when a session was kept from before", async () => {
     keepSession("kept-token", "tester@example.com");
-    fakeBackend(() => ({ status: 500 }));
+    fakeSetUpBackend(() => ({ status: 500 }));
 
     await renderApp();
 
@@ -150,7 +174,7 @@ describe("staying logged in", () => {
 
   it("has the Today, History and Settings tabs", async () => {
     keepSession("kept-token", "tester@example.com");
-    fakeBackend(() => ({ status: 500 }));
+    fakeSetUpBackend(() => ({ status: 500 }));
     const user = userEvent.setup();
     await renderApp();
 
@@ -173,12 +197,12 @@ describe("logging out", () => {
 
   it("ends the session on the backend, drops the token and shows Log in", async () => {
     keepSession("kept-token", "tester@example.com");
-    const requests = fakeBackend(() => ({ status: 204 }));
+    const requests = fakeSetUpBackend(() => ({ status: 204 }));
 
     await logOutFromSettings();
 
     expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
-    expect(requests.filter((request) => request.method === "POST")).toEqual([
+    expect(requests.filter((request) => !isProfileRead(request))).toEqual([
       expect.objectContaining<Partial<FakeRequest>>({
         method: "POST",
         path: "/auth/logout",
@@ -190,9 +214,7 @@ describe("logging out", () => {
 
   it("drops the token and shows Log in when the backend answers 401", async () => {
     keepSession("unknown-token", "tester@example.com");
-    fakeBackend((request) =>
-      request.path === "/auth/logout" ? { status: 401, body: { error: "unauthorized" } } : { status: 500 },
-    );
+    fakeSetUpBackend(() => ({ status: 401, body: { error: "unauthorized" } }));
 
     await logOutFromSettings();
 

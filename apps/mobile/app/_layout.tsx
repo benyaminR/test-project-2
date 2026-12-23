@@ -40,8 +40,9 @@ function RootNavigator() {
   // Nothing to show until the profile is read: a new account must not see Today before its profile.
   if (isStarting) return null;
 
-  const needsProfile = session !== null && profileState.status === "missing";
-  const isSetUp = session !== null && !needsProfile;
+  const isProfileNeeded = session !== null && profileState.status === "missing";
+  const isProfileUnavailable = session !== null && profileState.status === "unavailable";
+  const isSetUp = session !== null && profileState.status === "ready";
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -50,8 +51,11 @@ function RootNavigator() {
         <Stack.Screen name="profile" />
         <Stack.Screen name="daily-goals" />
       </Stack.Protected>
-      <Stack.Protected guard={needsProfile}>
+      <Stack.Protected guard={isProfileNeeded}>
         <Stack.Screen name="profile-setup" />
+      </Stack.Protected>
+      <Stack.Protected guard={isProfileUnavailable}>
+        <Stack.Screen name="profile-unavailable" />
       </Stack.Protected>
       <Stack.Protected guard={session === null}>
         <Stack.Screen name="login" />

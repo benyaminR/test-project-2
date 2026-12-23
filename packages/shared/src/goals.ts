@@ -53,7 +53,7 @@ const fatShareOfCalories = 0.25;
 const kcalPerGramFat = 9;
 const kcalPerGramProteinOrCarbs = 4;
 
-function target(calculated: number, override: number | null): Target {
+function createTarget(calculated: number, override: number | null): Target {
   return override === null
     ? { value: calculated, calculated, isOverridden: false }
     : { value: override, calculated, isOverridden: true };
@@ -69,7 +69,7 @@ export function calculateGoals(profile: Profile, overrides: GoalOverrides): Goal
     calorieFloors[sex],
     Math.round(bmr * activityFactors[activityLevel] + goalAdjustments[goal]),
   );
-  const calories = target(calculatedCalories, overrides.calories);
+  const calories = createTarget(calculatedCalories, overrides.calories);
 
   const proteinGrams = overrides.protein ?? weightKg * proteinPerKg;
   const fatGrams = overrides.fat ?? (calories.value * fatShareOfCalories) / kcalPerGramFat;
@@ -80,9 +80,9 @@ export function calculateGoals(profile: Profile, overrides: GoalOverrides): Goal
 
   return {
     calories,
-    protein: target(Math.round(weightKg * proteinPerKg), overrides.protein),
-    fat: target(Math.round((calories.value * fatShareOfCalories) / kcalPerGramFat), overrides.fat),
-    carbs: target(Math.round(carbsGrams), overrides.carbs),
+    protein: createTarget(Math.round(weightKg * proteinPerKg), overrides.protein),
+    fat: createTarget(Math.round((calories.value * fatShareOfCalories) / kcalPerGramFat), overrides.fat),
+    carbs: createTarget(Math.round(carbsGrams), overrides.carbs),
   };
 }
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { noGoalOverrides } from "@plate/shared";
 import { buildApp } from "../src/app";
 import { openDatabase } from "../src/database";
 import type { UsdaClient } from "../src/usda-client";
@@ -15,8 +16,6 @@ const testerProfile = {
   goal: "keep",
   units: "metric",
 };
-
-const noOverrides = { calories: null, protein: null, carbs: null, fat: null };
 
 describe("profile and goals routes", () => {
   let app: FastifyInstance;
@@ -140,7 +139,7 @@ describe("profile and goals routes", () => {
     });
 
     it("overrides a target and answers the goals", async () => {
-      const response = await putGoals({ ...noOverrides, protein: 120 });
+      const response = await putGoals({ ...noGoalOverrides, protein: 120 });
 
       expect(response.statusCode).toBe(200);
       expect(response.json().protein).toEqual({ value: 120, calculated: 108, isOverridden: true });
@@ -148,7 +147,7 @@ describe("profile and goals routes", () => {
     });
 
     it("works the calculated fat and carbs out from an overridden calorie target", async () => {
-      await putGoals({ ...noOverrides, calories: 2500 });
+      await putGoals({ ...noGoalOverrides, calories: 2500 });
 
       const goals = (await getGoals()).json();
       expect(goals.calories).toEqual({ value: 2500, calculated: 2046, isOverridden: true });
@@ -157,15 +156,15 @@ describe("profile and goals routes", () => {
     });
 
     it("brings a target back to the calculated one with null", async () => {
-      await putGoals({ ...noOverrides, calories: 2500 });
+      await putGoals({ ...noGoalOverrides, calories: 2500 });
 
-      await putGoals(noOverrides);
+      await putGoals(noGoalOverrides);
 
       expect((await getGoals()).json().calories).toEqual({ value: 2046, calculated: 2046, isOverridden: false });
     });
 
     it("updates every target not overridden when the weight changes, and leaves the overridden ones as set", async () => {
-      await putGoals({ ...noOverrides, protein: 120 });
+      await putGoals({ ...noGoalOverrides, protein: 120 });
 
       await putProfile({ ...testerProfile, weightKg: 70 });
 
@@ -176,7 +175,7 @@ describe("profile and goals routes", () => {
     });
 
     it("refuses a target that is not a whole number", async () => {
-      const response = await putGoals({ ...noOverrides, calories: "lots" });
+      const response = await putGoals({ ...noGoalOverrides, calories: "lots" });
 
       expect(response.statusCode).toBe(400);
       expect(response.json()).toEqual({ error: "invalid_goals" });
@@ -185,7 +184,7 @@ describe("profile and goals routes", () => {
     it("answers 404 while there is no profile", async () => {
       const other = await signUp("other@example.com");
 
-      expect((await putGoals(noOverrides, other)).statusCode).toBe(404);
+      expect((await putGoals(noGoalOverrides, other)).statusCode).toBe(404);
     });
   });
 });

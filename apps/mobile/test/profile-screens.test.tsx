@@ -1,6 +1,6 @@
 import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen, within } from "expo-router/testing-library";
-import { type GoalOverrides, type Profile, calculateGoals } from "@plate/shared";
+import { type GoalOverrides, type Profile, calculateGoals, noGoalOverrides } from "@plate/shared";
 import { type FakeRequest, fakeBackend } from "./support/fake-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
@@ -16,13 +16,14 @@ const testerProfile: Profile = {
   units: "metric",
 };
 
-const noOverrides: GoalOverrides = { calories: null, protein: null, carbs: null, fat: null };
-
 // A backend holding one account's profile and goal overrides, answering as the real routes do.
-function fakeAccount(start: { profile?: Profile; overrides?: GoalOverrides } = {}) {
+// While `isDown`, it answers 500 to everything.
+function fakeAccount(start: { profile?: Profile; overrides?: GoalOverrides; isDown?: boolean } = {}) {
   let profile = start.profile;
-  let overrides = start.overrides ?? noOverrides;
+  let overrides = start.overrides ?? noGoalOverrides;
+  let isDown = start.isDown ?? false;
   const requests = fakeBackend((request: FakeRequest) => {
+    if (isDown) return { status: 500 };
     const route = `${request.method} ${request.path}`;
     switch (route) {
       case "POST /auth/signup":
@@ -43,7 +44,14 @@ function fakeAccount(start: { profile?: Profile; overrides?: GoalOverrides } = {
         return { status: 204 };
     }
   });
-  return { requests, saved: () => profile, savedOverrides: () => overrides };
+  return {
+    requests,
+    saved: () => profile,
+    savedOverrides: () => overrides,
+    comeBackUp: () => {
+      isDown = false;
+    },
+  };
 }
 
 function keepSession() {
@@ -170,6 +178,38 @@ describe("Set up your profile", () => {
     await screen.findByRole("header", { name: "Today" });
     expect(account.saved()).toEqual({ ...testerProfile, sex: "male", heightCm: 177.8, weightKg: 63.5, units: "imperial" });
   });
+
+  it("keeps the typed height and weight when imperial is chosen and they are left as shown", async () => {
+    keepSession();
+    const account = fakeAccount();
+    const user = userEvent.setup();
+    await renderApp();
+
+    await fillProfileSetup(user);
+    await user.press(screen.getByRole("radio", { name: "Imperial" }));
+    // 165 cm shows as 5 ft 5 in, which is 165.1 cm: the typed 165 must stay.
+    expect(screen.getByText("2,046 kcal")).toBeVisible();
+    await user.press(screen.getByRole("button", { name: "Start tracking" }));
+
+    await screen.findByRole("header", { name: "Today" });
+    expect(account.saved()).toEqual({ ...testerProfile, units: "imperial" });
+  });
+
+  it("shows neither Set up your profile nor Today when the profile can't be read, and tries again", async () => {
+    keepSession();
+    const account = fakeAccount({ profile: testerProfile, isDown: true });
+    const user = userEvent.setup();
+    await renderApp();
+
+    expect(await screen.findByText("Your profile couldn't be loaded.")).toBeVisible();
+    expect(screen.queryByRole("header", { name: "Today" })).toBeNull();
+    expect(screen.queryByText("Set up your profile")).toBeNull();
+
+    account.comeBackUp();
+    await user.press(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("header", { name: "Today" })).toBeVisible();
+  });
 });
 
 async function openSettings(user: ReturnType<typeof userEvent.setup>) {
@@ -263,12 +303,12 @@ describe("Settings: Daily goals", () => {
     await user.press(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("2,500 kcal")).toBeVisible();
-    expect(account.savedOverrides()).toEqual({ ...noOverrides, calories: 2500 });
+    expect(account.savedOverrides()).toEqual({ ...noGoalOverrides, calories: 2500 });
   });
 
   it("brings an overridden target back with Use calculated", async () => {
     keepSession();
-    const account = fakeAccount({ profile: testerProfile, overrides: { ...noOverrides, protein: 120 } });
+    const account = fakeAccount({ profile: testerProfile, overrides: { ...noGoalOverrides, protein: 120 } });
     const user = userEvent.setup();
     await openDailyGoals(user);
 
@@ -279,6 +319,6 @@ describe("Settings: Daily goals", () => {
     await user.press(screen.getByRole("button", { name: "Save" }));
 
     await screen.findByRole("header", { name: "Settings" });
-    expect(account.savedOverrides()).toEqual(noOverrides);
+    expect(account.savedOverrides()).toEqual(noGoalOverrides);
   });
 });
