@@ -6,9 +6,11 @@ import { type LogEntry, type Meal, type MealLog, type Units, getLocalDate, mealS
 import { formatDayLabel } from "../../src/dates";
 import { useDayLog } from "../../src/day-log";
 import { formatAmount, formatKcal } from "../../src/food-amounts";
+import { useGoals } from "../../src/goals";
 import { mealNames } from "../../src/meals";
 import { useProfile } from "../../src/profile";
 import { TabScreen } from "../../src/tab-screen";
+import { TodayDashboard } from "../../src/today-dashboard";
 import { cardShadow, colors } from "../../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -25,6 +27,7 @@ export default function TodayScreen() {
   const [date, setDate] = useState(() => getLocalDate(new Date()));
   useFocusEffect(useCallback(() => setDate(getLocalDate(new Date())), []));
   const { load, reload } = useDayLog(date);
+  const goals = useGoals();
   const { profileState } = useProfile();
   const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
 
@@ -38,6 +41,7 @@ export default function TodayScreen() {
         </View>
       }
     >
+      {goals !== null && load.status === "loaded" && <TodayDashboard goals={goals} totals={load.dayLog.totals} />}
       <Text style={styles.sectionTitle}>Meals</Text>
       {load.status === "loading" && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />}
       {load.status === "failed" && (
