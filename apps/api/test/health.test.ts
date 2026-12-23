@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app";
 import { openDatabase } from "../src/database";
 import type { UsdaClient } from "../src/usda-client";
@@ -6,7 +7,11 @@ import type { UsdaClient } from "../src/usda-client";
 const fakeUsdaClient: UsdaClient = { apiKey: undefined };
 
 describe("GET /health", () => {
-  const app = buildApp({ database: openDatabase(":memory:"), usdaClient: fakeUsdaClient });
+  let app: FastifyInstance;
+
+  beforeEach(() => {
+    app = buildApp({ database: openDatabase(":memory:"), usdaClient: fakeUsdaClient });
+  });
 
   afterEach(async () => {
     await app.close();

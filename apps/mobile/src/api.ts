@@ -2,8 +2,8 @@ import { healthResponseSchema } from "@plate/shared";
 
 export const apiUrl = process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
 
-// True when the backend answers `GET /health` with the shared health response.
-export async function isServerAnswering(): Promise<boolean> {
+// Asks the server for `GET /health`; true when it answers with the shared health response.
+export async function checkServerAnswers(): Promise<boolean> {
   try {
     const response = await fetch(`${apiUrl}/health`);
     if (!response.ok) return false;

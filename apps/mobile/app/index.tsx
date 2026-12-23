@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { apiUrl, isServerAnswering } from "../src/api";
+import { apiUrl, checkServerAnswers } from "../src/api";
 import { colors } from "../src/theme";
 
 type ServerState = "checking" | "answering" | "silent";
@@ -16,8 +16,8 @@ export default function HealthScreen() {
 
   useEffect(() => {
     let isMounted = true;
-    isServerAnswering().then((answering) => {
-      if (isMounted) setServerState(answering ? "answering" : "silent");
+    checkServerAnswers().then((isAnswering) => {
+      if (isMounted) setServerState(isAnswering ? "answering" : "silent");
     });
     return () => {
       isMounted = false;
