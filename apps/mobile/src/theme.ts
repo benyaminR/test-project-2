@@ -7,6 +7,8 @@ export const colors = {
   line: "rgba(28, 25, 23, 0.08)",
   accent: "#5B5BD6",
   accentSoft: "#EEEEFB",
+  accentLine: "#CFCDF3",
+  accentWash: "#FAFAFF",
   teal: "#12A594",
   tealSoft: "#E3F5F2",
   amber: "#E8A317",

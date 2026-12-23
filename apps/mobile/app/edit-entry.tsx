@@ -55,7 +55,7 @@ export default function EditEntryScreen() {
 }
 
 // Where the amount field starts: the entry's servings, or its weight in the user's units.
-function entryStartingAmount(entry: LogEntry, units: Units): { kind: AmountKind; text: string } {
+function getEntryStartingAmount(entry: LogEntry, units: Units): { kind: AmountKind; text: string } {
   if (entry.unit === "servings" && entry.food.serving !== null) return { kind: "serving", text: formatGrams(entry.quantity) };
   return { kind: "weight", text: units === "imperial" ? formatOunces(entry.grams) : formatGrams(entry.grams) };
 }
@@ -64,7 +64,7 @@ function EntryEditor({ entry, onDone }: { entry: LogEntry; onDone: () => void })
   const { requestWithSession } = useSession();
   const { profileState } = useProfile();
   const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
-  const [start] = useState(() => entryStartingAmount(entry, units));
+  const [start] = useState(() => getEntryStartingAmount(entry, units));
   const amount = useEntryAmount({ serving: entry.food.serving, units, start });
   const [meal, setMeal] = useState<Meal>(entry.meal);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
@@ -97,14 +97,14 @@ function EntryEditor({ entry, onDone }: { entry: LogEntry; onDone: () => void })
     return send(() => requestWithSession(`/log/entries/${entry.id}`, { method: "DELETE" }), "The entry couldn't be deleted. Try again.");
   }
 
-  const canSave = amount.entered !== null && !isBusy;
+  const isSavable = amount.entered !== null && !isBusy;
 
   return (
     <View style={styles.screen}>
       <SheetHeader
         title="Edit entry"
         left={<SheetButton label="Cancel" onPress={onDone} />}
-        right={canSave ? <SheetButton label="Save" onPress={save} /> : undefined}
+        right={<SheetButton label="Save" onPress={save} isBold isDisabled={!isSavable} />}
       />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <FoodHero food={entry.food} kcal={kcal} note={entry.food.brand === null ? "No brand" : undefined} />
@@ -126,7 +126,7 @@ function EntryEditor({ entry, onDone }: { entry: LogEntry; onDone: () => void })
           <Text style={styles.deleteLabel}>Delete entry</Text>
         </Pressable>
       </ScrollView>
-      <SheetFootButton label={`Save changes · ${formatKcal(kcal)} kcal`} onPress={save} isDisabled={!canSave} />
+      <SheetFootButton label={`Save changes · ${formatKcal(kcal)} kcal`} onPress={save} isDisabled={!isSavable} />
       {isConfirmingDelete && (
         <ConfirmDialog
           title="Delete entry?"

@@ -167,9 +167,28 @@ describe("log routes", () => {
       expect(response.json()).toEqual({ error: "invalid_date" });
     });
 
-    // The fake USDA client fails every call, so the nutrition can only come from the entry's copy.
-    it("keeps an entry's nutrition from its own copy, without asking USDA", async () => {
+    it("keeps an entry's nutrition from its own copy when USDA changes, without asking USDA", async () => {
+      await app.close();
+      // USDA now gives the chicken 200 kcal per 100 g instead of the 160 it had when logged.
+      const askedFoods: number[] = [];
+      const changedUsda = fakeUsdaClient({
+        getFood: async (fdcId) => {
+          askedFoods.push(fdcId);
+          return {
+            fdcId,
+            description: chickenBreast.name,
+            foodNutrients: [{ nutrient: { id: 1008 }, amount: 200 }],
+            foodPortions: [],
+          };
+        },
+      });
+      app = buildApp({ database: openDatabase(":memory:"), usdaClient: changedUsda });
+      headers = await signUp("tester@example.com");
       await addEntry({ date, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150 });
+
+      const usdaNow = await app.inject({ method: "GET", url: `/foods/${chickenBreast.fdcId}`, headers });
+      expect(usdaNow.json()).toMatchObject({ nutrientsPerGram: { kcal: 2 } });
+      askedFoods.length = 0;
 
       const log = (await getLog()).json();
 
@@ -177,6 +196,8 @@ describe("log routes", () => {
         food: { fdcId: 171477, nutrientsPerGram: chickenBreast.nutrientsPerGram },
         nutrients: { kcal: 240 },
       });
+      expect(mealOf(log, "lunch").totals.kcal).toBe(240);
+      expect(askedFoods).toEqual([]);
     });
   });
 

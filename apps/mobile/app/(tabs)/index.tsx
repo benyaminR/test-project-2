@@ -1,8 +1,8 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
-import { type ComponentProps, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { type ComponentProps, useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { type LogEntry, type Meal, type MealLog, type Units, localDate, mealSchema } from "@plate/shared";
+import { type LogEntry, type Meal, type MealLog, type Units, getLocalDate, mealSchema } from "@plate/shared";
 import { formatDayLabel } from "../../src/dates";
 import { useDayLog } from "../../src/day-log";
 import { formatAmount, formatKcal } from "../../src/food-amounts";
@@ -21,8 +21,9 @@ const mealLooks: Record<Meal, { icon: IconName; color: string; background: strin
 };
 
 export default function TodayScreen() {
-  // The device's local date when Today opened.
-  const [date] = useState(() => localDate(new Date()));
+  // The device's local date, taken again whenever Today comes back into view, so it moves on past midnight.
+  const [date, setDate] = useState(() => getLocalDate(new Date()));
+  useFocusEffect(useCallback(() => setDate(getLocalDate(new Date())), []));
   const { load, reload } = useDayLog(date);
   const { profileState } = useProfile();
   const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
@@ -66,6 +67,8 @@ export default function TodayScreen() {
 function MealCard({ meal, date, units, mealLog }: { meal: Meal; date: string; units: Units; mealLog: MealLog | undefined }) {
   const router = useRouter();
   const entries = mealLog?.entries ?? [];
+  const addFood = () => router.push({ pathname: "/add-food", params: { meal, date } });
+  const placeholderLabel = `Add your ${mealNames[meal].toLowerCase()}`;
 
   return (
     <View style={styles.mealCard} accessibilityLabel={`${mealNames[meal]} meal`}>
@@ -82,7 +85,7 @@ function MealCard({ meal, date, units, mealLog }: { meal: Meal; date: string; un
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add food to ${mealNames[meal]}`}
-          onPress={() => router.push({ pathname: "/add-food", params: { meal, date } })}
+          onPress={addFood}
           hitSlop={6}
           style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
         >
@@ -98,6 +101,17 @@ function MealCard({ meal, date, units, mealLog }: { meal: Meal; date: string; un
         />
       ))}
       {entries.length > 0 && <View style={styles.lastPad} />}
+      {mealLog !== undefined && entries.length === 0 && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={placeholderLabel}
+          onPress={addFood}
+          style={({ pressed }) => [styles.placeholder, pressed && styles.pressed]}
+        >
+          <Ionicons name="add" size={18} color={colors.accent} />
+          <Text style={styles.placeholderLabel}>{placeholderLabel}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -251,5 +265,24 @@ const styles = StyleSheet.create({
   },
   lastPad: {
     height: 6,
+  },
+  placeholder: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    height: 58,
+    marginHorizontal: 14,
+    marginBottom: 14,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.accentLine,
+    backgroundColor: colors.accentWash,
+  },
+  placeholderLabel: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: colors.accent,
   },
 });

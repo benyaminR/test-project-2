@@ -40,7 +40,7 @@ export const noNutrients: Nutrients = {
 type Answer = { status: number; body?: unknown };
 
 // What `GET /log?date=` answers for a day with nothing logged.
-export function emptyDayLog(date: string | null) {
+export function createEmptyDayLog(date: string | null) {
   return { date, meals: mealSchema.options.map((meal) => ({ meal, entries: [], totals: noNutrients })), totals: noNutrients };
 }
 

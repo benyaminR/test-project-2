@@ -2,7 +2,7 @@ import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen } from "expo-router/testing-library";
 import { type Profile, calculateGoals, noGoalOverrides } from "@plate/shared";
 import { type FakeRequest, fakeBackend } from "./support/fake-backend";
-import { emptyDayLog } from "./support/fake-log-backend";
+import { createEmptyDayLog } from "./support/fake-log-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -34,7 +34,7 @@ function isBackgroundRead(request: FakeRequest): boolean {
 function fakeSetUpBackend(answer: (request: FakeRequest) => { status: number; body?: unknown }) {
   return fakeBackend((request) => {
     if (!isBackgroundRead(request)) return answer(request);
-    if (request.path.startsWith("/log?")) return { status: 200, body: emptyDayLog(new URL(request.url).searchParams.get("date")) };
+    if (request.path.startsWith("/log?")) return { status: 200, body: createEmptyDayLog(new URL(request.url).searchParams.get("date")) };
     return { status: 200, body: request.path === "/profile" ? testerProfile : calculateGoals(testerProfile, noGoalOverrides) };
   });
 }

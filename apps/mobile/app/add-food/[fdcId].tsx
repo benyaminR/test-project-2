@@ -7,14 +7,14 @@ import {
   type NewLogEntry,
   type Units,
   foodSchema,
-  localDate,
+  getLocalDate,
   logDateSchema,
   mealSchema,
   scaleNutrients,
 } from "@plate/shared";
 import { ApiError } from "../../src/api";
 import { SearchUnavailable, SheetButton, SheetHeader, useCloseAddFood } from "../../src/add-food-sheet";
-import { AmountCard, FoodHero, MacrosCard, MealPicker, SheetFootButton, startingAmount, useEntryAmount } from "../../src/entry-form";
+import { AmountCard, FoodHero, MacrosCard, MealPicker, SheetFootButton, getStartingAmount, useEntryAmount } from "../../src/entry-form";
 import { formatKcal } from "../../src/food-amounts";
 import { mealNames } from "../../src/meals";
 import { useProfile } from "../../src/profile";
@@ -77,7 +77,7 @@ export default function FoodScreen() {
         <FoodEntryForm
           food={load.food}
           startMeal={meal.success ? meal.data : "breakfast"}
-          date={date.success ? date.data : localDate(new Date())}
+          date={date.success ? date.data : getLocalDate(new Date())}
           onAdded={closeAddFood}
         />
       )}
@@ -99,7 +99,7 @@ function FoodEntryForm({
   const { requestWithSession } = useSession();
   const { profileState } = useProfile();
   const units: Units = profileState.status === "ready" ? profileState.profile.units : "metric";
-  const amount = useEntryAmount({ serving: food.serving, units, start: startingAmount(food, units) });
+  const amount = useEntryAmount({ serving: food.serving, units, start: getStartingAmount(food, units) });
   const [meal, setMeal] = useState<Meal>(startMeal);
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -109,7 +109,8 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
       quantity,
     );
     const entry = findEntry.get(Number(lastInsertRowid), request.userId);
-    return reply.code(201).send(entry === undefined ? undefined : toLogEntry(entry));
+    if (entry === undefined) throw new Error("The entry just added was not found");
+    return reply.code(201).send(toLogEntry(entry));
   });
 
   app.patch("/log/entries/:id", async (request, reply) => {

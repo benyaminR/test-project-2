@@ -84,13 +84,13 @@ export function sumNutrients(list: Nutrients[]): Nutrients {
   return total;
 }
 
-function twoDigits(value: number): string {
+function padTwoDigits(value: number): string {
   return String(value).padStart(2, "0");
 }
 
 // The local calendar date of `date`, as YYYY-MM-DD.
-export function localDate(date: Date): LogDate {
-  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+export function getLocalDate(date: Date): LogDate {
+  return `${date.getFullYear()}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
 }
 
 // The date `days` days after `date` (before it when negative).

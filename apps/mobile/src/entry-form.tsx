@@ -38,7 +38,7 @@ function parseAmount(text: string): number | null {
 }
 
 // The field's text for `grams` of a food, counted as `kind`.
-function amountText(grams: number, kind: AmountKind, serving: Serving | null, units: Units): string {
+function formatAmountText(grams: number, kind: AmountKind, serving: Serving | null, units: Units): string {
   if (kind === "serving" && serving !== null) return String(Math.round((grams / serving.grams) * 100) / 100);
   return units === "imperial" ? formatOunces(grams) : formatGrams(grams);
 }
@@ -71,7 +71,7 @@ export function useEntryAmount({
 
   function setKind(next: AmountKind) {
     if (next === kind) return;
-    if (grams !== null) setText(amountText(grams, next, serving, units));
+    if (grams !== null) setText(formatAmountText(grams, next, serving, units));
     setKindState(next);
   }
 
@@ -79,7 +79,7 @@ export function useEntryAmount({
 }
 
 // Where a new entry's amount starts: one serving, else 100 g (4 oz in imperial units).
-export function startingAmount(food: Food, units: Units): { kind: AmountKind; text: string } {
+export function getStartingAmount(food: Food, units: Units): { kind: AmountKind; text: string } {
   if (food.serving !== null) return { kind: "serving", text: "1" };
   return { kind: "weight", text: units === "imperial" ? "4" : "100" };
 }
@@ -110,12 +110,22 @@ export function FoodHero({ food, kcal, note }: { food: Food; kcal: number; note?
   );
 }
 
+// What the amount comes to in the other unit: "= 80 g" for servings, "= 2 servings" for a weight.
+function getAmountEquivalent(amount: EntryAmount, serving: Serving | null, units: Units): string | null {
+  if (amount.grams === null) return null;
+  if (amount.kind === "serving") return `= ${formatWeight(amount.grams, units)}`;
+  if (serving === null) return null;
+  const servings = formatGrams(amount.grams / serving.grams);
+  return `= ${servings} ${servings === "1" ? "serving" : "servings"}`;
+}
+
 // The amount field, and the switch between a weight and the food's serving when it has one.
 export function AmountCard({ amount, serving, units }: { amount: EntryAmount; serving: Serving | null; units: Units }) {
   const weightLabel = units === "imperial" ? "oz" : "g";
   const options: { value: AmountKind; label: string }[] = [{ value: "weight", label: weightLabel }];
   if (serving !== null) options.push({ value: "serving", label: "serving" });
   const unitName = amount.kind === "serving" ? "servings" : units === "imperial" ? "ounces" : "grams";
+  const equivalent = getAmountEquivalent(amount, serving, units);
 
   return (
     <View style={styles.card}>
@@ -133,6 +143,7 @@ export function AmountCard({ amount, serving, units }: { amount: EntryAmount; se
           style={styles.amountInput}
         />
         <Text style={styles.amountUnit}>{unitName}</Text>
+        {equivalent !== null && <Text style={styles.amountEquivalent}>{equivalent}</Text>}
       </View>
       {serving !== null && (
         <Text style={styles.hint}>
@@ -315,6 +326,12 @@ const styles = StyleSheet.create({
   amountUnit: {
     fontSize: 15,
     color: colors.textSecondary,
+  },
+  amountEquivalent: {
+    marginLeft: "auto",
+    fontSize: 15,
+    color: colors.textSecondary,
+    fontVariant: ["tabular-nums"],
   },
   hint: {
     fontSize: 13,

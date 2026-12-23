@@ -88,6 +88,30 @@ function mealCard(meal: string) {
 }
 
 describe("Today", () => {
+  it("moves on to the new day when Today comes back into view after midnight", async () => {
+    const backend = fakeLogBackend({ profile: testerProfile, foods: [chickenBreast] });
+    const user = await openToday();
+    expect(await screen.findByText("Wed 23 Dec")).toBeVisible();
+
+    jest.setSystemTime(new Date(2026, 11, 24, 0, 5));
+    await user.press(screen.getByRole("button", { name: "Add food to Lunch" }));
+    await user.press(await screen.findByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByText("Thu 24 Dec")).toBeVisible();
+    expect(backend.requests.some(({ path }) => path === "/log?date=2026-12-24")).toBe(true);
+  });
+
+  it("offers to add food inside a meal with nothing logged", async () => {
+    fakeLogBackend({ profile: testerProfile, foods: [chickenBreast], entries: [oatsForBreakfast()] });
+    const user = await openToday();
+
+    const dinner = await screen.findByLabelText("Dinner meal");
+    expect(within(mealCard("Breakfast")).queryByRole("button", { name: "Add your breakfast" })).toBeNull();
+    await user.press(await within(dinner).findByRole("button", { name: "Add your dinner" }));
+
+    expect(await screen.findByLabelText("Search foods")).toBeVisible();
+  });
+
   it("shows the device's local date and asks for that day's log", async () => {
     const backend = fakeLogBackend({ profile: testerProfile });
 
@@ -193,6 +217,18 @@ describe("adding a food", () => {
     expect(within(entry).getByText("304")).toBeVisible();
     expect(backend.requests.find(({ method }) => method === "POST")?.body).toMatchObject({ unit: "servings", quantity: 2 });
     expect(backend.entries[0]).toMatchObject({ grams: 80 });
+  });
+
+  it("shows what the amount comes to in the other unit", async () => {
+    fakeLogBackend({ profile: testerProfile, foods: [oats] });
+    const user = await openToday();
+    await openFood(user, "Breakfast", oats);
+
+    await typeAmount(user, "2");
+    expect(screen.getByText("= 80 g")).toBeVisible();
+    await user.press(screen.getByRole("radio", { name: "g" }));
+    await typeAmount(user, "60");
+    expect(screen.getByText("= 1.5 servings")).toBeVisible();
   });
 
   it("switches a food with a serving to grams", async () => {
@@ -329,6 +365,40 @@ describe("Edit entry", () => {
     expect(await within(entry).findByText("3 × ½ cup (120 g)")).toBeVisible();
     expect(within(entry).getByText("456")).toBeVisible();
     expect(backend.requests.find(({ method }) => method === "PATCH")?.body).toMatchObject({ unit: "servings", quantity: 3 });
+  });
+
+  it("can't save without an amount", async () => {
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenForLunch()] });
+    const user = await openToday();
+    await openEntry(user, "Lunch", "Chicken breast");
+
+    await user.clear(screen.getByLabelText("Amount"));
+
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Save changes/ })).toBeDisabled();
+    expect(backend.requests.some(({ method }) => method === "PATCH")).toBe(false);
+  });
+
+  it("keeps the entry's nutrition from its own copy when USDA has changed the food", async () => {
+    // USDA now gives the chicken 200 kcal per 100 g; the entry was logged at 160.
+    const changedChicken: Food = { ...chickenBreast, nutrientsPerGram: { ...chickenBreast.nutrientsPerGram, kcal: 2 } };
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [chickenForLunch()], foods: [changedChicken] });
+    const user = await openToday();
+
+    const lunch = await screen.findByLabelText("Lunch meal");
+    expect(await within(lunch).findByText("240 kcal")).toBeVisible();
+    await openEntry(user, "Lunch", "Chicken breast");
+
+    expect(screen.getByLabelText("Calories")).toHaveTextContent("240");
+    expect(backend.requests.some(({ path }) => path.startsWith("/foods/"))).toBe(false);
+  });
+
+  it("says so when the entry isn't one of the user's", async () => {
+    fakeLogBackend({ profile: testerProfile });
+
+    await renderRouter("./app", { initialUrl: `/edit-entry?id=99&date=${today}` });
+
+    expect(await screen.findByText("This entry is no longer in your log.")).toBeVisible();
   });
 
   it("deletes the entry once confirmed", async () => {
