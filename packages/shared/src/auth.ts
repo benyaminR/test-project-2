@@ -35,6 +35,9 @@ export const errorCodeSchema = z.enum([
   "email_taken",
   "wrong_credentials",
   "unauthorized",
+  "no_profile",
+  "invalid_profile",
+  "invalid_goals",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;

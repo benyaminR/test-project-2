@@ -23,6 +23,24 @@ export function openDatabase(path: string): AppDatabase {
       token_hash TEXT PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE
     );
+    CREATE TABLE IF NOT EXISTS profiles (
+      user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      sex TEXT NOT NULL,
+      age INTEGER NOT NULL,
+      height_cm REAL NOT NULL,
+      weight_kg REAL NOT NULL,
+      activity_level TEXT NOT NULL,
+      goal TEXT NOT NULL,
+      units TEXT NOT NULL
+    );
+    -- One row per user once they set a target; NULL means "calculated".
+    CREATE TABLE IF NOT EXISTS goal_overrides (
+      user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      calories INTEGER,
+      protein INTEGER,
+      carbs INTEGER,
+      fat INTEGER
+    );
   `);
   return database;
 }

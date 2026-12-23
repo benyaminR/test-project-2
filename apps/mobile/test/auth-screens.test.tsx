@@ -35,13 +35,13 @@ describe("signing up", () => {
     await user.press(screen.getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByRole("header", { name: "Today" })).toBeVisible();
-    expect(requests).toEqual([
+    expect(requests[0]).toEqual(
       expect.objectContaining<Partial<FakeRequest>>({
         method: "POST",
         path: "/auth/signup",
         body: { email: "new1@example.com", password: "longenough" },
       }),
-    ]);
+    );
     expect(fakeSecureStore.setItemAsync).toHaveBeenCalledWith("session", expect.stringContaining("new-token"));
   });
 
@@ -178,7 +178,7 @@ describe("logging out", () => {
     await logOutFromSettings();
 
     expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
-    expect(requests).toEqual([
+    expect(requests.filter((request) => request.method === "POST")).toEqual([
       expect.objectContaining<Partial<FakeRequest>>({
         method: "POST",
         path: "/auth/logout",
@@ -190,7 +190,9 @@ describe("logging out", () => {
 
   it("drops the token and shows Log in when the backend answers 401", async () => {
     keepSession("unknown-token", "tester@example.com");
-    fakeBackend(() => ({ status: 401, body: { error: "unauthorized" } }));
+    fakeBackend((request) =>
+      request.path === "/auth/logout" ? { status: 401, body: { error: "unauthorized" } } : { status: 500 },
+    );
 
     await logOutFromSettings();
 

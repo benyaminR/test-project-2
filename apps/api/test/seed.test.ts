@@ -28,4 +28,37 @@ describe("seedTestData", () => {
 
     expect(response.statusCode).toBe(200);
   });
+
+  it("gives the main test account its profile and goals of 2046 kcal, 108 g protein, 276 g carbs, 57 g fat", async () => {
+    const tokens = await seedTestData(app);
+    const headers = { authorization: `Bearer ${tokens.get("tester@example.com")}` };
+
+    const profile = await app.inject({ method: "GET", url: "/profile", headers });
+    const goals = await app.inject({ method: "GET", url: "/goals", headers });
+
+    expect(profile.json()).toEqual({
+      sex: "female",
+      age: 30,
+      heightCm: 165,
+      weightKg: 60,
+      activityLevel: "moderate",
+      goal: "keep",
+      units: "metric",
+    });
+    expect(goals.json()).toMatchObject({
+      calories: { value: 2046, isOverridden: false },
+      protein: { value: 108, isOverridden: false },
+      carbs: { value: 276, isOverridden: false },
+      fat: { value: 57, isOverridden: false },
+    });
+  });
+
+  it("gives the spare account a profile", async () => {
+    const tokens = await seedTestData(app);
+    const headers = { authorization: `Bearer ${tokens.get("spare@example.com")}` };
+
+    const profile = await app.inject({ method: "GET", url: "/profile", headers });
+
+    expect(profile.statusCode).toBe(200);
+  });
 });

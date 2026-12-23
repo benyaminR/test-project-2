@@ -1,5 +1,6 @@
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { ProfileProvider, useProfile } from "../src/profile";
 import { SessionProvider, useSession } from "../src/session";
 
 SplashScreen.preventAutoHideAsync();
@@ -7,27 +8,50 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   return (
     <SessionProvider>
-      <StatusBar style="dark" />
-      <SplashScreenController />
-      <RootNavigator />
+      <ProfileProvider>
+        <StatusBar style="dark" />
+        <SplashScreenController />
+        <RootNavigator />
+      </ProfileProvider>
     </SessionProvider>
   );
 }
 
-// Keeps the splash screen up until the kept session has been read, so Log in never flashes.
+// True while the app does not yet know which screens to show: the kept session, then its profile.
+function useIsStarting(): boolean {
+  const { session, isLoading } = useSession();
+  const { profileState } = useProfile();
+  return isLoading || (session !== null && profileState.status === "loading");
+}
+
+// Keeps the splash screen up until the kept session and its profile have been read, so neither
+// Log in nor Today flashes before the right screen.
 function SplashScreenController() {
-  const { isLoading } = useSession();
-  if (!isLoading) SplashScreen.hide();
+  const isStarting = useIsStarting();
+  if (!isStarting) SplashScreen.hide();
   return null;
 }
 
 function RootNavigator() {
   const { session } = useSession();
+  const { profileState } = useProfile();
+  const isStarting = useIsStarting();
+
+  // Nothing to show until the profile is read: a new account must not see Today before its profile.
+  if (isStarting) return null;
+
+  const needsProfile = session !== null && profileState.status === "missing";
+  const isSetUp = session !== null && !needsProfile;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={session !== null}>
+      <Stack.Protected guard={isSetUp}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="daily-goals" />
+      </Stack.Protected>
+      <Stack.Protected guard={needsProfile}>
+        <Stack.Screen name="profile-setup" />
       </Stack.Protected>
       <Stack.Protected guard={session === null}>
         <Stack.Screen name="login" />
