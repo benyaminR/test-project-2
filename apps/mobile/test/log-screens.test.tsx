@@ -46,6 +46,12 @@ function chickenForLunch(): Omit<LogEntry, "id" | "nutrients"> {
   return { date: today, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150, grams: 150 };
 }
 
+// 1 kcal per gram, so the grams eaten are the kcal eaten.
+function riceForDinner(grams: number): Omit<LogEntry, "id" | "nutrients"> {
+  const rice: Food = { fdcId: 169704, name: "Rice", brand: null, nutrientsPerGram: { ...noNutrients, kcal: 1 }, serving: null };
+  return { date: today, meal: "dinner", food: rice, unit: "grams", quantity: grams, grams };
+}
+
 beforeEach(() => {
   // Only the clock is fake: timers run as usual.
   jest.useFakeTimers({
@@ -138,6 +144,92 @@ describe("Today", () => {
     for (const meal of ["Breakfast", "Lunch", "Dinner", "Snacks"]) {
       expect(within(mealCard(meal)).getByRole("button", { name: `Add food to ${meal}` })).toBeVisible();
     }
+  });
+});
+
+describe("the Today dashboard", () => {
+  it("shows the calories left in the ring, with eaten and goal under it", async () => {
+    // The tester's goal is 2046 kcal; oats 304 + chicken 240 = 544 kcal eaten.
+    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+
+    await openToday();
+
+    const ring = await screen.findByLabelText("Calories left");
+    expect(await within(ring).findByText("1,502")).toBeVisible();
+    expect(within(ring).getByText("kcal left")).toBeVisible();
+    const dashboard = screen.getByLabelText("Today's calories and macros");
+    expect(within(dashboard).getByText("544")).toBeVisible();
+    expect(within(dashboard).getByText("2,046 kcal")).toBeVisible();
+  });
+
+  it("shows protein, carbs and fat eaten against their targets in grams", async () => {
+    // Targets 108 / 276 / 57 g; oats 80 g + chicken 150 g give 56.9 g protein, 54.4 g carbs, 10.6 g fat.
+    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+
+    await openToday();
+
+    expect(within(await screen.findByLabelText("Protein")).getByText("57 / 108 g")).toBeVisible();
+    expect(within(screen.getByLabelText("Carbs")).getByText("54 / 276 g")).toBeVisible();
+    expect(within(screen.getByLabelText("Fat")).getByText("11 / 57 g")).toBeVisible();
+  });
+
+  it("shows 0 kcal left at the goal", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [riceForDinner(2046)] });
+
+    await openToday();
+
+    const ring = await screen.findByLabelText("Calories left");
+    expect(within(ring).getByText("0")).toBeVisible();
+    expect(within(ring).getByText("kcal left")).toBeVisible();
+  });
+
+  it("says how many kcal over, in orange, past the goal", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [riceForDinner(2146)] });
+
+    await openToday();
+
+    const ring = await screen.findByLabelText("Calories over");
+    expect(within(ring).getByText("100")).toHaveStyle({ color: "#F2700F" });
+    expect(within(ring).getByText("kcal over")).toHaveStyle({ color: "#F2700F" });
+    expect(screen.queryByText("kcal left")).toBeNull();
+  });
+
+  it("updates the ring and bars right after adding an entry", async () => {
+    fakeLogBackend({ profile: testerProfile, foods: [chickenBreast], entries: [oatsForBreakfast()] });
+    const user = await openToday();
+    expect(await within(await screen.findByLabelText("Calories left")).findByText("1,742")).toBeVisible();
+
+    await openFood(user, "Lunch", chickenBreast);
+    await typeAmount(user, "150");
+    await user.press(screen.getByRole("button", { name: /^Add to Lunch/ }));
+
+    expect(await within(await screen.findByLabelText("Calories left")).findByText("1,502")).toBeVisible();
+    expect(within(screen.getByLabelText("Protein")).getByText("57 / 108 g")).toBeVisible();
+  });
+
+  it("updates the ring and bars right after editing an entry", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    const user = await openToday();
+    await openEntry(user, "Lunch", "Chicken breast");
+
+    await typeAmount(user, "200");
+    await user.press(screen.getByRole("button", { name: "Save" }));
+
+    // Chicken 200 g is 320 kcal and 62 g protein; with the oats, 624 kcal and 72.4 g protein.
+    expect(await within(await screen.findByLabelText("Calories left")).findByText("1,422")).toBeVisible();
+    expect(within(screen.getByLabelText("Protein")).getByText("72 / 108 g")).toBeVisible();
+  });
+
+  it("updates the ring and bars right after deleting an entry", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [oatsForBreakfast(), chickenForLunch()] });
+    const user = await openToday();
+    await openEntry(user, "Lunch", "Chicken breast");
+
+    await user.press(screen.getByRole("button", { name: "Delete entry" }));
+    await user.press(within(screen.getByLabelText("Delete entry?")).getByRole("button", { name: "Delete" }));
+
+    expect(await within(await screen.findByLabelText("Calories left")).findByText("1,742")).toBeVisible();
+    expect(within(screen.getByLabelText("Fat")).getByText("5 / 57 g")).toBeVisible();
   });
 });
 
