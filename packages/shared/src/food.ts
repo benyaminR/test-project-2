@@ -61,7 +61,7 @@ export const foodSearchResponseSchema = z.object({
 export type FoodSearchResponse = z.infer<typeof foodSearchResponseSchema>;
 
 // The nutrients of `grams` of a food.
-export function nutrientsForGrams(nutrientsPerGram: Nutrients, grams: number): Nutrients {
+export function scaleNutrients(nutrientsPerGram: Nutrients, grams: number): Nutrients {
   const scaled = { ...nutrientsPerGram };
   for (const key of nutrientKeys) scaled[key] = nutrientsPerGram[key] * grams;
   return scaled;

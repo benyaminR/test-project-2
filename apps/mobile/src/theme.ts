@@ -11,6 +11,7 @@ export const colors = {
   tealSoft: "#E3F5F2",
   amber: "#E8A317",
   amberSoft: "#FCF1DC",
+  amberText: "#B97C05",
   rose: "#E5484D",
   roseSoft: "#FCE7E8",
   orange: "#F2700F",

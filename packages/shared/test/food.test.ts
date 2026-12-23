@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Nutrients, foodSchema, foodSearchResponseSchema, nutrientsForGrams } from "../src";
+import { type Nutrients, foodSchema, foodSearchResponseSchema, scaleNutrients } from "../src";
 
 const nutrientsPerGram: Nutrients = {
   kcal: 0.89,
@@ -60,9 +60,9 @@ describe("foodSearchResponseSchema", () => {
   });
 });
 
-describe("nutrientsForGrams", () => {
+describe("scaleNutrients", () => {
   it("gives the nutrients of a weight of the food", () => {
-    const nutrients = nutrientsForGrams(nutrientsPerGram, 100);
+    const nutrients = scaleNutrients(nutrientsPerGram, 100);
 
     expect(nutrients.kcal).toBeCloseTo(89);
     expect(nutrients.protein).toBeCloseTo(1.09);
@@ -72,6 +72,6 @@ describe("nutrientsForGrams", () => {
   });
 
   it("gives nothing for 0 g", () => {
-    expect(Object.values(nutrientsForGrams(nutrientsPerGram, 0)).every((value) => value === 0)).toBe(true);
+    expect(Object.values(scaleNutrients(nutrientsPerGram, 0)).every((value) => value === 0)).toBe(true);
   });
 });

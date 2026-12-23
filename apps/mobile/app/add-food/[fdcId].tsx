@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { type Food, foodSchema } from "@plate/shared";
 import { SearchUnavailable, SheetButton, SheetHeader, useCloseAddFood } from "../../src/add-food-sheet";
-import { formatGrams, formatKcal, nutrientsOfBasis, nutritionBasis } from "../../src/food-amounts";
+import { formatGrams, formatKcal, scaleNutrientsToBasis, getNutritionBasis } from "../../src/food-amounts";
 import { useSession } from "../../src/session";
 import { cardShadow, colors } from "../../src/theme";
 
@@ -54,8 +54,8 @@ export default function FoodScreen() {
 }
 
 function FoodNutrition({ food }: { food: Food }) {
-  const basis = nutritionBasis(food);
-  const nutrients = nutrientsOfBasis(food);
+  const basis = getNutritionBasis(food);
+  const nutrients = scaleNutrientsToBasis(food);
   const basisLabel = food.serving === null ? `Per ${basis.label}` : `Per ${basis.label} (${formatGrams(basis.grams)} g)`;
   const macros = [
     { name: "Protein", grams: nutrients.protein, color: colors.teal },

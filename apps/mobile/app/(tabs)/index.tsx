@@ -10,7 +10,7 @@ import { cardShadow, colors } from "../../src/theme";
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
 const mealLooks: Record<Meal, { icon: IconName; color: string; background: string }> = {
-  breakfast: { icon: "partly-sunny-outline", color: "#B97C05", background: colors.amberSoft },
+  breakfast: { icon: "partly-sunny-outline", color: colors.amberText, background: colors.amberSoft },
   lunch: { icon: "sunny-outline", color: colors.teal, background: colors.tealSoft },
   dinner: { icon: "moon-outline", color: colors.accent, background: colors.accentSoft },
   snacks: { icon: "nutrition-outline", color: colors.rose, background: colors.roseSoft },
@@ -29,7 +29,7 @@ export default function TodayScreen() {
           </View>
           <View style={styles.mealText}>
             <Text style={styles.mealName}>{mealNames[meal]}</Text>
-            <Text style={styles.mealKcal}>Nothing logged yet</Text>
+            <Text style={styles.mealSummary}>Nothing logged yet</Text>
           </View>
           <Pressable
             accessibilityRole="button"
@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.text,
   },
-  mealKcal: {
+  mealSummary: {
     fontSize: 13,
     color: colors.textSecondary,
     marginTop: 1,

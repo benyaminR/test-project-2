@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { type Food, foodSearchResponseSchema, mealSchema } from "@plate/shared";
 import { SearchUnavailable, SheetButton, SheetHeader, useCloseAddFood } from "../../src/add-food-sheet";
-import { formatKcal, nutrientsOfBasis, nutritionBasis } from "../../src/food-amounts";
+import { formatKcal, scaleNutrientsToBasis, getNutritionBasis } from "../../src/food-amounts";
 import { mealNames } from "../../src/meals";
 import { useSession } from "../../src/session";
 import { cardShadow, colors } from "../../src/theme";
@@ -108,8 +108,8 @@ export default function AddFoodScreen() {
 
 // One food found: its name, its brand when it has one, and its kcal per serving or per 100 g.
 function FoodResult({ food, onPress }: { food: Food; onPress: () => void }) {
-  const basis = nutritionBasis(food);
-  const kcal = formatKcal(nutrientsOfBasis(food).kcal);
+  const basis = getNutritionBasis(food);
+  const kcal = formatKcal(scaleNutrientsToBasis(food).kcal);
   const name = [food.name, food.brand].filter((part) => part !== null).join(", ");
 
   return (
