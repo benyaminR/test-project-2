@@ -28,6 +28,7 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={session !== null}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="change-password" />
       </Stack.Protected>
       <Stack.Protected guard={session === null}>
         <Stack.Screen name="login" />

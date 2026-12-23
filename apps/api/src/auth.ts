@@ -5,6 +5,8 @@ import {
   type ErrorCode,
   type ErrorResponse,
   type SessionResponse,
+  changePasswordRequestSchema,
+  deleteAccountRequestSchema,
   loginRequestSchema,
   signupRequestSchema,
 } from "@plate/shared";
@@ -25,6 +27,11 @@ const publicRoutes = new Set(["/health", "/auth/signup", "/auth/login"]);
 
 async function hashPassword(password: string, salt: string): Promise<Buffer> {
   return scryptAsync(password, salt, hashLength);
+}
+
+async function isPasswordRight(password: string, user: { password_hash: string; password_salt: string }): Promise<boolean> {
+  const given = await hashPassword(password, user.password_salt);
+  return timingSafeEqual(given, Buffer.from(user.password_hash, "hex"));
 }
 
 // Sessions are stored by the SHA-256 of their token, so the database never holds a usable token.
@@ -56,6 +63,17 @@ export function registerAuth(app: FastifyInstance, database: AppDatabase): void 
     "SELECT user_id FROM sessions WHERE token_hash = ?",
   );
   const deleteSession = database.prepare<[string], unknown>("DELETE FROM sessions WHERE token_hash = ?");
+  const findUserById = database.prepare<[number], { password_hash: string; password_salt: string }>(
+    "SELECT password_hash, password_salt FROM users WHERE id = ?",
+  );
+  const updatePassword = database.prepare<[string, string, number], unknown>(
+    "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?",
+  );
+  const deleteOtherSessions = database.prepare<[number, string], unknown>(
+    "DELETE FROM sessions WHERE user_id = ? AND token_hash != ?",
+  );
+  // The user's sessions, profile, goals and log entries go with it: they reference it ON DELETE CASCADE.
+  const deleteUser = database.prepare<[number], unknown>("DELETE FROM users WHERE id = ?");
 
   function startSession(userId: number, email: string): SessionResponse {
     const token = randomBytes(32).toString("base64url");
@@ -100,16 +118,43 @@ export function registerAuth(app: FastifyInstance, database: AppDatabase): void 
     const user = findUserByEmail.get(email);
     if (user === undefined) return refuse(reply, 401, "wrong_credentials");
 
-    const given = await hashPassword(password, user.password_salt);
-    if (!timingSafeEqual(given, Buffer.from(user.password_hash, "hex"))) {
-      return refuse(reply, 401, "wrong_credentials");
-    }
+    if (!(await isPasswordRight(password, user))) return refuse(reply, 401, "wrong_credentials");
     return startSession(user.id, email);
   });
 
   app.post("/auth/logout", async (request, reply) => {
     const token = readBearerToken(request.headers.authorization);
     if (token !== undefined) deleteSession.run(hashToken(token));
+    return reply.code(204).send();
+  });
+
+  // Keeps the session that asked and ends all other ones.
+  app.put("/me/password", async (request, reply) => {
+    const parsed = changePasswordRequestSchema.safeParse(request.body);
+    if (!parsed.success) return refuse(reply, 400, "password_too_short");
+    const { currentPassword, newPassword } = parsed.data;
+    const user = findUserById.get(request.userId);
+    if (user === undefined || !(await isPasswordRight(currentPassword, user))) {
+      return refuse(reply, 403, "wrong_password");
+    }
+
+    const salt = randomBytes(16).toString("hex");
+    const passwordHash = (await hashPassword(newPassword, salt)).toString("hex");
+    const token = readBearerToken(request.headers.authorization) ?? "";
+    database.transaction(() => {
+      updatePassword.run(passwordHash, salt, request.userId);
+      deleteOtherSessions.run(request.userId, hashToken(token));
+    })();
+    return reply.code(204).send();
+  });
+
+  app.delete("/me", async (request, reply) => {
+    const parsed = deleteAccountRequestSchema.safeParse(request.body);
+    const user = findUserById.get(request.userId);
+    if (!parsed.success || user === undefined || !(await isPasswordRight(parsed.data.password, user))) {
+      return refuse(reply, 403, "wrong_password");
+    }
+    deleteUser.run(request.userId);
     return reply.code(204).send();
   });
 }
