@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Text } from "react-native";
 import { minimumPasswordLength } from "@plate/shared";
 import { ApiError, signUp } from "../src/api";
-import { AuthButton, AuthField, AuthScreen, AuthSwitch, FieldMessage, authStyles } from "../src/auth-form";
+import { AuthButton, AuthField, AuthScreen, AuthSwitch, FieldCard, FieldMessage, authStyles } from "../src/auth-form";
 import { useSession } from "../src/session";
 
 type SignUpError =
@@ -13,7 +13,7 @@ type SignUpError =
 
 const passwordTooShort: SignUpError = { field: "password", message: "Password needs at least 8 characters" };
 
-function errorFor(caught: unknown): SignUpError {
+function describeSignUpError(caught: unknown): SignUpError {
   if (!(caught instanceof ApiError)) return { field: "form", message: "Can't reach the server. Try again." };
   switch (caught.code) {
     case "email_taken":
@@ -47,23 +47,25 @@ export default function SignUpScreen() {
     try {
       await startSession(await signUp({ email, password }));
     } catch (caught) {
-      setError(errorFor(caught));
+      setError(describeSignUpError(caught));
       setIsBusy(false);
     }
   }
 
   return (
     <AuthScreen title="Create account" tagline="Takes a minute. Then we set your goals.">
-      <AuthField
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        placeholder="you@example.com"
-        keyboardType="email-address"
-        autoComplete="email"
-        textContentType="emailAddress"
-        isWrong={error?.field === "email"}
-      />
+      <FieldCard>
+        <AuthField
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          autoComplete="email"
+          textContentType="emailAddress"
+          isWrong={error?.field === "email"}
+        />
+      </FieldCard>
       {error?.field === "email" && (
         <FieldMessage isError>
           {error.message}.
@@ -75,17 +77,19 @@ export default function SignUpScreen() {
           )}
         </FieldMessage>
       )}
-      <AuthField
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        placeholder="Choose a password"
-        secureTextEntry
-        autoComplete="new-password"
-        textContentType="newPassword"
-        onSubmitEditing={submit}
-        isWrong={error?.field === "password"}
-      />
+      <FieldCard>
+        <AuthField
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Choose a password"
+          secureTextEntry
+          autoComplete="new-password"
+          textContentType="newPassword"
+          onSubmitEditing={submit}
+          isWrong={error?.field === "password"}
+        />
+      </FieldCard>
       {error?.field === "password" ? (
         <FieldMessage isError>{error.message}</FieldMessage>
       ) : (

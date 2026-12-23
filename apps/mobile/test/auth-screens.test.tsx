@@ -115,6 +115,18 @@ describe("logging in", () => {
     expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
     expect(secureStoreItems.has("session")).toBe(false);
   });
+
+  it("does not blame the password when the backend fails", async () => {
+    fakeBackend(() => ({ status: 500 }));
+    const user = userEvent.setup();
+    await renderApp();
+
+    await fillIn(user, "tester@example.com", "testpass123");
+    await user.press(screen.getByRole("button", { name: "Log in" }));
+
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeVisible();
+    expect(screen.queryByText("Wrong email or password")).toBeNull();
+  });
 });
 
 describe("staying logged in", () => {

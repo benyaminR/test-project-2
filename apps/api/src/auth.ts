@@ -37,7 +37,7 @@ function refuse(reply: FastifyReply, statusCode: number, error: ErrorCode) {
   return reply.code(statusCode).send(body);
 }
 
-function bearerToken(authorization: string | undefined): string | undefined {
+function readBearerToken(authorization: string | undefined): string | undefined {
   const match = authorization?.match(/^Bearer (\S+)$/);
   return match?.[1];
 }
@@ -67,7 +67,7 @@ export function registerAuth(app: FastifyInstance, database: AppDatabase): void 
 
   app.addHook("onRequest", async (request, reply) => {
     if (publicRoutes.has(request.routeOptions.url ?? "")) return;
-    const token = bearerToken(request.headers.authorization);
+    const token = readBearerToken(request.headers.authorization);
     const session = token === undefined ? undefined : findSession.get(hashToken(token));
     if (session === undefined) return refuse(reply, 401, "unauthorized");
     request.userId = session.user_id;
@@ -108,7 +108,7 @@ export function registerAuth(app: FastifyInstance, database: AppDatabase): void 
   });
 
   app.post("/auth/logout", async (request, reply) => {
-    const token = bearerToken(request.headers.authorization);
+    const token = readBearerToken(request.headers.authorization);
     if (token !== undefined) deleteSession.run(hashToken(token));
     return reply.code(204).send();
   });

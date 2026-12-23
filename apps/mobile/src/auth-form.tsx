@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, Fragment, type ReactNode } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputProps, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "./theme";
@@ -23,10 +23,26 @@ export function AuthScreen({ title, tagline, children }: { title: string; taglin
   );
 }
 
-// One labelled input in a white card; red when `isWrong`.
+// A white card holding one or more fields, with a hairline between them.
+export function FieldCard({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.fieldCard}>
+      <View style={styles.fieldCardClip}>
+        {Children.toArray(children).map((field, index) => (
+          <Fragment key={index}>
+            {index > 0 && <View style={styles.fieldDivider} />}
+            {field}
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// One labelled input, to put in a FieldCard; red when `isWrong`.
 export function AuthField({ label, isWrong, ...inputProps }: { label: string; isWrong?: boolean } & TextInputProps) {
   return (
-    <View style={[styles.fieldCard, isWrong && styles.fieldWrong]}>
+    <View style={[styles.field, isWrong && styles.fieldWrong]}>
       <Text style={[styles.fieldLabel, isWrong && styles.fieldLabelWrong]}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
@@ -130,15 +146,27 @@ const styles = StyleSheet.create({
   },
   fieldCard: {
     backgroundColor: colors.card,
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 9,
+    borderRadius: 18,
     marginTop: 14,
     shadowColor: colors.text,
     shadowOpacity: 0.05,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
+  },
+  // Clips a red field to the card's corners; the shadow stays on the card, outside the clip.
+  fieldCardClip: {
+    borderRadius: 18,
+    overflow: "hidden",
+  },
+  field: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 9,
+  },
+  fieldDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginLeft: 16,
+    backgroundColor: colors.line,
   },
   fieldWrong: {
     backgroundColor: "#FFF6F6",
