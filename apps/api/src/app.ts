@@ -1,0 +1,21 @@
+import Fastify, { type FastifyInstance } from "fastify";
+import { type HealthResponse, healthResponseSchema } from "@plate/shared";
+import type { AppDatabase } from "./database";
+import type { UsdaClient } from "./usda-client";
+
+export interface AppDependencies {
+  database: AppDatabase;
+  usdaClient: UsdaClient;
+}
+
+export function buildApp({ database }: AppDependencies): FastifyInstance {
+  const app = Fastify();
+
+  app.addHook("onClose", async () => {
+    database.close();
+  });
+
+  app.get("/health", async (): Promise<HealthResponse> => healthResponseSchema.parse({ status: "ok" }));
+
+  return app;
+}
