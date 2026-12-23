@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "Plate",
+    "slug": "plate",
+    "scheme": "plate",
+    "version": "1.0.0",
+    "platforms": ["ios"],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7F6F3"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.plate.calories"
+    },
+    "plugins": ["expo-router"]
+  }
+}
