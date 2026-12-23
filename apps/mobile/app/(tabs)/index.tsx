@@ -1,9 +1,20 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentProps, useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { type LogEntry, type Meal, type MealLog, type Units, getLocalDate, mealSchema } from "@plate/shared";
-import { formatDayLabel } from "../../src/dates";
+import {
+  type LogDate,
+  type LogEntry,
+  type Meal,
+  type MealLog,
+  type Units,
+  addDays,
+  getLocalDate,
+  logDateSchema,
+  mealSchema,
+} from "@plate/shared";
+import { formatDayLabel, formatDayTitle } from "../../src/dates";
+import { DayCalendar } from "../../src/day-calendar";
 import { useDayLog } from "../../src/day-log";
 import { formatAmount, formatKcal } from "../../src/food-amounts";
 import { useGoals } from "../../src/goals";
@@ -24,8 +35,15 @@ const mealLooks: Record<Meal, { icon: IconName; color: string; background: strin
 
 export default function TodayScreen() {
   // The device's local date, taken again whenever Today comes back into view, so it moves on past midnight.
-  const [date, setDate] = useState(() => getLocalDate(new Date()));
-  useFocusEffect(useCallback(() => setDate(getLocalDate(new Date())), []));
+  const [today, setToday] = useState(() => getLocalDate(new Date()));
+  useFocusEffect(useCallback(() => setToday(getLocalDate(new Date())), []));
+  // The day shown: the `date` param when it is a past day, else today.
+  const params = useLocalSearchParams<{ date?: string }>();
+  const pastDate = logDateSchema.safeParse(params.date);
+  const date = pastDate.success && pastDate.data < today ? pastDate.data : today;
+  const router = useRouter();
+  const showDay = (day: LogDate) => router.setParams({ date: day < today ? day : undefined });
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const { load, reload } = useDayLog(date);
   const goals = useGoals();
   const { profileState } = useProfile();
@@ -33,14 +51,62 @@ export default function TodayScreen() {
 
   return (
     <TabScreen
-      title="Today"
+      title={formatDayTitle(date, today)}
       titleAccessory={
         <View style={styles.datePill}>
-          <Ionicons name="calendar-outline" size={16} color={colors.textSecondary} />
-          <Text style={styles.dateText}>{formatDayLabel(date)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Previous day"
+            onPress={() => showDay(addDays(date, -1))}
+            style={styles.arrow}
+          >
+            <Ionicons name="chevron-back" size={16} color={colors.accent} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Pick a date"
+            onPress={() => setIsCalendarOpen(true)}
+            style={styles.dateLabel}
+          >
+            <Ionicons name="calendar-outline" size={16} color={colors.accent} />
+            <Text style={styles.dateText}>{formatDayLabel(date)}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Next day"
+            accessibilityState={{ disabled: date === today }}
+            disabled={date === today}
+            onPress={() => showDay(addDays(date, 1))}
+            style={[styles.arrow, date === today && styles.arrowDisabled]}
+          >
+            <Ionicons name="chevron-forward" size={16} color={date === today ? colors.textTertiary : colors.accent} />
+          </Pressable>
         </View>
       }
     >
+      {isCalendarOpen && (
+        <DayCalendar
+          selected={date}
+          today={today}
+          onClose={() => setIsCalendarOpen(false)}
+          onPick={(day) => {
+            setIsCalendarOpen(false);
+            showDay(day);
+          }}
+        />
+      )}
+      {date !== today && (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Today"
+          onPress={() => showDay(today)}
+          hitSlop={8}
+          style={({ pressed }) => [styles.todayLink, pressed && styles.pressed]}
+        >
+          <Text style={styles.todayLinkText}>Today</Text>
+          <Ionicons name="arrow-forward" size={15} color={colors.accent} />
+        </Pressable>
+      )}
       {goals !== null && load.status === "loaded" && <TodayDashboard goals={goals} totals={load.dayLog.totals} />}
       <NutrientsLink date={date} />
       <Text style={styles.sectionTitle}>Meals</Text>
@@ -166,12 +232,27 @@ const styles = StyleSheet.create({
   datePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    height: 34,
-    paddingHorizontal: 12,
-    borderRadius: 17,
+    height: 38,
+    paddingHorizontal: 2,
+    borderRadius: 19,
     backgroundColor: colors.card,
     ...cardShadow,
+  },
+  arrow: {
+    width: 36,
+    height: 38,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  arrowDisabled: {
+    opacity: 0.5,
+  },
+  dateLabel: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 38,
+    paddingHorizontal: 4,
   },
   dateText: {
     fontSize: 15,
@@ -203,6 +284,20 @@ const styles = StyleSheet.create({
   },
   nutrientsLinkLabel: {
     fontSize: 15,
+    color: colors.accent,
+  },
+  todayLink: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-end",
+    gap: 4,
+    marginTop: -6,
+    marginHorizontal: 20,
+    marginBottom: 6,
+  },
+  todayLinkText: {
+    fontSize: 15,
+    fontWeight: "600",
     color: colors.accent,
   },
   sectionTitle: {

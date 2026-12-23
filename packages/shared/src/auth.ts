@@ -61,6 +61,7 @@ export const errorCodeSchema = z.enum([
   "invalid_date",
   "invalid_entry",
   "entry_not_found",
+  "invalid_range",
 ]);
 
 export type ErrorCode = z.infer<typeof errorCodeSchema>;
