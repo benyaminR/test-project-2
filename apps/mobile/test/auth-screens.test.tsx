@@ -2,6 +2,7 @@ import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen } from "expo-router/testing-library";
 import { type Profile, calculateGoals, noGoalOverrides } from "@plate/shared";
 import { type FakeRequest, fakeBackend } from "./support/fake-backend";
+import { createEmptyDayLog } from "./support/fake-log-backend";
 import { fakeSecureStore, secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -25,15 +26,20 @@ const testerProfile: Profile = {
   units: "metric",
 };
 
-function isProfileRead(request: FakeRequest): boolean {
-  return request.method === "GET" && (request.path === "/profile" || request.path === "/goals");
+// What the app reads on its own once logged in: the profile, the goals and Today's log.
+function isBackgroundRead(request: FakeRequest): boolean {
+  return (
+    request.method === "GET" &&
+    (request.path === "/profile" || request.path === "/goals" || request.path.startsWith("/log?"))
+  );
 }
 
 // A backend whose account has its profile set up, so the app goes on to Today; every other request
 // gets `answer`.
 function fakeSetUpBackend(answer: (request: FakeRequest) => { status: number; body?: unknown }) {
   return fakeBackend((request) => {
-    if (!isProfileRead(request)) return answer(request);
+    if (!isBackgroundRead(request)) return answer(request);
+    if (request.path.startsWith("/log?")) return { status: 200, body: createEmptyDayLog(new URL(request.url).searchParams.get("date")) };
     return { status: 200, body: request.path === "/profile" ? testerProfile : calculateGoals(testerProfile, noGoalOverrides) };
   });
 }
@@ -59,7 +65,7 @@ describe("signing up", () => {
     await user.press(screen.getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByRole("header", { name: "Today" })).toBeVisible();
-    expect(requests.filter((request) => !isProfileRead(request))).toEqual([
+    expect(requests.filter((request) => !isBackgroundRead(request))).toEqual([
       expect.objectContaining<Partial<FakeRequest>>({
         method: "POST",
         path: "/auth/signup",
@@ -202,7 +208,7 @@ describe("logging out", () => {
     await logOutFromSettings();
 
     expect(await screen.findByRole("button", { name: "Log in" })).toBeVisible();
-    expect(requests.filter((request) => !isProfileRead(request))).toEqual([
+    expect(requests.filter((request) => !isBackgroundRead(request))).toEqual([
       expect.objectContaining<Partial<FakeRequest>>({
         method: "POST",
         path: "/auth/logout",

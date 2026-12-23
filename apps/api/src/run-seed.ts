@@ -1,4 +1,5 @@
 import { rmSync } from "node:fs";
+import { getLocalDate } from "@plate/shared";
 import { buildApp } from "./app";
 import { openDatabase } from "./database";
 import { readEnvironment } from "./environment";
@@ -15,6 +16,7 @@ if (databasePath !== ":memory:") {
 }
 
 const app = buildApp({ database: openDatabase(databasePath), usdaClient: createUsdaClient(undefined) });
-await seedTestData(app);
+// The log is dated from this machine's local date when the seed runs.
+await seedTestData(app, getLocalDate(new Date()));
 await app.close();
 console.log(`Seeded the test accounts into ${databasePath}`);

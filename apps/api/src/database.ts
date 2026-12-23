@@ -41,6 +41,23 @@ export function openDatabase(path: string): AppDatabase {
       carbs INTEGER,
       fat INTEGER
     );
+    -- Each entry keeps its own copy of the food's nutrition, so a past day never changes.
+    CREATE TABLE IF NOT EXISTS log_entries (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      date TEXT NOT NULL,
+      meal TEXT NOT NULL,
+      fdc_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      brand TEXT,
+      nutrients_per_gram TEXT NOT NULL,
+      serving_label TEXT,
+      serving_grams REAL,
+      grams REAL NOT NULL,
+      unit TEXT NOT NULL,
+      quantity REAL NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS log_entries_by_day ON log_entries (user_id, date);
   `);
   return database;
 }

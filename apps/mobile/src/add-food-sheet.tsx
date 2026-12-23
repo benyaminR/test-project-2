@@ -25,11 +25,31 @@ export function SheetHeader({ title, left, right }: { title: string; left?: Reac
   );
 }
 
-export function SheetButton({ label, icon, onPress }: { label: string; icon?: "chevron-back"; onPress: () => void }) {
+export function SheetButton({
+  label,
+  icon,
+  onPress,
+  isBold = false,
+  isDisabled = false,
+}: {
+  label: string;
+  icon?: "chevron-back";
+  onPress: () => void;
+  isBold?: boolean;
+  isDisabled?: boolean;
+}) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={8} style={styles.button}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled }}
+      disabled={isDisabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={[styles.button, isDisabled && styles.buttonDisabled]}
+    >
       {icon !== undefined && <Ionicons name={icon} size={24} color={colors.accent} style={styles.buttonIcon} />}
-      <Text style={styles.buttonLabel}>{label}</Text>
+      <Text style={[styles.buttonLabel, isBold && styles.buttonLabelBold]}>{label}</Text>
     </Pressable>
   );
 }
@@ -90,6 +110,12 @@ const styles = StyleSheet.create({
   buttonLabel: {
     fontSize: 17,
     color: colors.accent,
+  },
+  buttonLabelBold: {
+    fontWeight: "600",
+  },
+  buttonDisabled: {
+    opacity: 0.4,
   },
   unavailable: {
     alignItems: "center",
