@@ -29,11 +29,28 @@ export const sessionResponseSchema = z.object({
 
 export type SessionResponse = z.infer<typeof sessionResponseSchema>;
 
+// The body of `PUT /me/password`.
+export const changePasswordRequestSchema = z.object({
+  currentPassword: z.string(),
+  newPassword: z.string().min(minimumPasswordLength),
+});
+
+export type ChangePasswordRequest = z.input<typeof changePasswordRequestSchema>;
+
+// The body of `DELETE /me`: the password, to confirm.
+export const deleteAccountRequestSchema = z.object({
+  password: z.string(),
+});
+
+export type DeleteAccountRequest = z.input<typeof deleteAccountRequestSchema>;
+
 export const errorCodeSchema = z.enum([
   "invalid_email",
   "password_too_short",
   "email_taken",
   "wrong_credentials",
+  // The password given to confirm a change on a logged-in account is not the user's.
+  "wrong_password",
   "unauthorized",
   "missing_query",
   "food_not_found",
