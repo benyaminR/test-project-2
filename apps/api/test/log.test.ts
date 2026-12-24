@@ -6,7 +6,7 @@ import { openDatabase } from "../src/database";
 import { fakeUsdaClient } from "./support/fake-usda-client";
 
 const noNutrients = {
-  kcal: 0,
+  calories: 0,
   protein: 0,
   carbs: 0,
   fat: 0,
@@ -33,7 +33,7 @@ const chickenBreast: Food = {
   fdcId: 171477,
   name: "Chicken breast, roasted",
   brand: null,
-  nutrientsPerGram: { ...noNutrients, kcal: 1.6, protein: 0.31, fat: 0.036, sodium: 0.74 },
+  nutrientsPerGram: { ...noNutrients, calories: 1.6, protein: 0.31, fat: 0.036, sodium: 0.74 },
   serving: null,
 };
 
@@ -42,7 +42,7 @@ const oats: Food = {
   fdcId: 173904,
   name: "Oats",
   brand: "Quaker",
-  nutrientsPerGram: { ...noNutrients, kcal: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
+  nutrientsPerGram: { ...noNutrients, calories: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
   serving: { label: "½ cup", grams: 40 },
 };
 
@@ -93,21 +93,48 @@ describe("log routes", () => {
       const added = await addEntry({ date, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150 });
 
       expect(added.statusCode).toBe(201);
-      expect(added.json()).toMatchObject({ date, meal: "lunch", grams: 150, nutrients: { kcal: 240 } });
+      expect(added.json()).toMatchObject({ date, meal: "lunch", grams: 150, nutrients: { calories: 240 } });
 
       const log = (await getLog()).json();
       const lunch = findMeal(log, "lunch");
       expect(lunch.entries).toHaveLength(1);
-      expect(lunch.entries[0]).toMatchObject({ food: { name: "Chicken breast, roasted" }, grams: 150, nutrients: { kcal: 240 } });
-      expect(lunch.totals.kcal).toBe(240);
-      expect(log.totals.kcal).toBe(240);
+      expect(lunch.entries[0]).toMatchObject({ food: { name: "Chicken breast, roasted" }, grams: 150, nutrients: { calories: 240 } });
+      expect(lunch.totals.calories).toBe(240);
+      expect(log.totals.calories).toBe(240);
+    });
+
+    it("records when the entry was logged, from the backend's clock, and keeps it when the entry changes", async () => {
+      await app.close();
+      app = buildApp({ database: openDatabase(":memory:"), usdaClient: fakeUsdaClient(), now: () => new Date("2026-12-23T08:12:00.000Z") });
+      headers = await signUp("tester@example.com");
+
+      const added = (await addEntry({ date, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150 })).json();
+      const changed = (await changeEntry(added.id, { meal: "dinner" })).json();
+
+      expect(added.loggedAt).toBe("2026-12-23T08:12:00.000Z");
+      expect(changed.loggedAt).toBe("2026-12-23T08:12:00.000Z");
+      expect(findMeal((await getLog()).json(), "dinner").entries[0]?.loggedAt).toBe("2026-12-23T08:12:00.000Z");
+    });
+
+    it("keeps the entry's own copy of the nutrients under the shared names, calories included", async () => {
+      await app.close();
+      const database = openDatabase(":memory:");
+      app = buildApp({ database, usdaClient: fakeUsdaClient() });
+      headers = await signUp("tester@example.com");
+
+      await addEntry({ date, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150 });
+
+      const row = database.prepare<[], { nutrients_per_gram: string }>("SELECT nutrients_per_gram FROM log_entries").get();
+      const stored = JSON.parse(row?.nutrients_per_gram ?? "{}");
+      expect(stored.calories).toBe(1.6);
+      expect(stored).not.toHaveProperty("kcal");
     });
 
     it("stores the grams of the serving × the quantity when added in servings", async () => {
       const added = await addEntry({ date, meal: "breakfast", food: oats, unit: "servings", quantity: 2 });
 
       expect(added.statusCode).toBe(201);
-      expect(added.json()).toMatchObject({ unit: "servings", quantity: 2, grams: 80, nutrients: { kcal: 304 } });
+      expect(added.json()).toMatchObject({ unit: "servings", quantity: 2, grams: 80, nutrients: { calories: 304 } });
       expect(findMeal((await getLog()).json(), "breakfast").entries[0]).toMatchObject({ grams: 80, unit: "servings", quantity: 2 });
     });
 
@@ -136,14 +163,14 @@ describe("log routes", () => {
       expect(log.date).toBe(date);
       expect(log.meals.map((each: { meal: string }) => each.meal)).toEqual(["breakfast", "lunch", "dinner", "snacks"]);
       expect(log.meals.every((each: { entries: unknown[] }) => each.entries.length === 0)).toBe(true);
-      expect(log.totals.kcal).toBe(0);
+      expect(log.totals.calories).toBe(0);
     });
 
     it("gives only the entries of the day asked for", async () => {
       await addEntry({ date: "2026-12-22", meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150 });
 
-      expect((await getLog()).json().totals.kcal).toBe(0);
-      expect((await getLog("2026-12-22")).json().totals.kcal).toBe(240);
+      expect((await getLog()).json().totals.calories).toBe(0);
+      expect((await getLog("2026-12-22")).json().totals.calories).toBe(240);
     });
 
     it("adds up each meal and the day, with every nutrient", async () => {
@@ -153,10 +180,10 @@ describe("log routes", () => {
 
       const log = (await getLog()).json();
 
-      expect(findMeal(log, "breakfast").totals.kcal).toBeCloseTo(304);
-      expect(findMeal(log, "lunch").totals.kcal).toBeCloseTo(320);
+      expect(findMeal(log, "breakfast").totals.calories).toBeCloseTo(304);
+      expect(findMeal(log, "lunch").totals.calories).toBeCloseTo(320);
       expect(findMeal(log, "lunch").totals.sodium).toBeCloseTo(148);
-      expect(log.totals.kcal).toBeCloseTo(624);
+      expect(log.totals.calories).toBeCloseTo(624);
       expect(log.totals.protein).toBeCloseTo(72.4);
     });
 
@@ -187,16 +214,16 @@ describe("log routes", () => {
       await addEntry({ date, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150 });
 
       const usdaNow = await app.inject({ method: "GET", url: `/foods/${chickenBreast.fdcId}`, headers });
-      expect(usdaNow.json()).toMatchObject({ nutrientsPerGram: { kcal: 2 } });
+      expect(usdaNow.json()).toMatchObject({ nutrientsPerGram: { calories: 2 } });
       askedFoods.length = 0;
 
       const log = (await getLog()).json();
 
       expect(findMeal(log, "lunch").entries[0]).toMatchObject({
         food: { fdcId: 171477, nutrientsPerGram: chickenBreast.nutrientsPerGram },
-        nutrients: { kcal: 240 },
+        nutrients: { calories: 240 },
       });
-      expect(findMeal(log, "lunch").totals.kcal).toBe(240);
+      expect(findMeal(log, "lunch").totals.calories).toBe(240);
       expect(askedFoods).toEqual([]);
     });
   });
@@ -208,8 +235,8 @@ describe("log routes", () => {
       const changed = await changeEntry(id, { unit: "grams", quantity: 200 });
 
       expect(changed.statusCode).toBe(200);
-      expect(changed.json()).toMatchObject({ id, grams: 200, nutrients: { kcal: 320 } });
-      expect(findMeal((await getLog()).json(), "lunch").totals.kcal).toBe(320);
+      expect(changed.json()).toMatchObject({ id, grams: 200, nutrients: { calories: 320 } });
+      expect(findMeal((await getLog()).json(), "lunch").totals.calories).toBe(320);
     });
 
     it("moves the entry to another meal, out of the first one's subtotal", async () => {
@@ -219,9 +246,9 @@ describe("log routes", () => {
 
       const log = (await getLog()).json();
       expect(findMeal(log, "lunch").entries).toHaveLength(0);
-      expect(findMeal(log, "lunch").totals.kcal).toBe(0);
+      expect(findMeal(log, "lunch").totals.calories).toBe(0);
       expect(findMeal(log, "dinner").entries[0]).toMatchObject({ id, grams: 150 });
-      expect(findMeal(log, "dinner").totals.kcal).toBe(240);
+      expect(findMeal(log, "dinner").totals.calories).toBe(240);
     });
 
     it("switches the amount to servings, storing the serving's grams × the quantity", async () => {
@@ -255,7 +282,7 @@ describe("log routes", () => {
       expect(response.statusCode).toBe(204);
       const log = (await getLog()).json();
       expect(findMeal(log, "lunch").entries).toHaveLength(0);
-      expect(log.totals.kcal).toBe(0);
+      expect(log.totals.calories).toBe(0);
     });
 
     it("answers 404 for an entry that doesn't exist", async () => {
@@ -268,7 +295,7 @@ describe("log routes", () => {
       const { id } = (await addEntry({ date, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150 })).json();
       const other = await signUp("other@example.com");
 
-      expect((await getLog(date, other)).json().totals.kcal).toBe(0);
+      expect((await getLog(date, other)).json().totals.calories).toBe(0);
       const changed = await changeEntry(id, { meal: "dinner" }, other);
       expect(changed.statusCode).toBe(404);
       expect(changed.json()).toEqual({ error: "entry_not_found" });

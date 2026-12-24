@@ -20,7 +20,7 @@ The words Plate's code, strings and tests use for its concepts. One concept, one
 | **Target** | One daily amount to eat: calories, protein, carbs or fat. The *calorie target* is the calories one. | `goal` in code names for one amount (the screens say "Goal", as the spec does) |
 | **Override** | A target the user set, replacing the calculated one; `null` means calculated. | custom goal |
 | **Calculated** | Worked out from the profile (Mifflin-St Jeor, activity factor, weight goal). | default, auto |
-| **Weight goal** | Lose, keep or gain weight: the profile's `goal` field. | goal (unqualified, in code) |
+| **Weight goal** | Lose, keep or gain weight: the profile's `weightGoal` field. | goal (unqualified, in code) |
 | **Profile** | Sex, age, height, weight, activity level, weight goal and units. | settings |
 | **Body weight** | The user's weight in the profile (kg or lb). Formatted by `formatBodyWeight`. | weight (unqualified) |
 | **Food weight** | The weight of food eaten (g or oz). Formatted by `formatFoodWeight`. | weight (unqualified) |

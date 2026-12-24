@@ -1,19 +1,14 @@
 import { useRouter } from "expo-router";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  type GoalOverrides,
-  type Profile,
-  type TargetName,
-  calculateGoals,
-  goalsResponseSchema,
-  targetNames,
-} from "@plate/shared";
+import { type GoalOverrides, type GoalsResponse, type Profile, type TargetName, calculateGoals, targetNames } from "@plate/shared";
 import { Card, Footnote, NavBar } from "../src/form-ui";
+import { useGoals } from "../src/goals";
+import { LoadFailed } from "../src/load";
 import { formatWholeNumber } from "../src/measurements";
 import { useProfile } from "../src/profile";
-import { useSession } from "../src/session";
+import { useBackend } from "../src/session";
 import { colors } from "../src/theme";
 
 const targetDisplays: Record<TargetName, { label: string; unit: string; dot?: string }> = {
@@ -27,34 +22,24 @@ type Drafts = Record<TargetName, string | null>;
 
 const noDrafts: Drafts = { calories: null, protein: null, carbs: null, fat: null };
 
+// The overrides the goals in force come from: each target the user set, else null.
+function readOverrides(goals: GoalsResponse): GoalOverrides {
+  const readOverride = (name: TargetName) => (goals[name].isOverridden ? goals[name].value : null);
+  return { calories: readOverride("calories"), protein: readOverride("protein"), carbs: readOverride("carbs"), fat: readOverride("fat") };
+}
+
 export default function DailyGoalsScreen() {
   const { profileLoad } = useProfile();
-  const { requestWithSession } = useSession();
-  const [overrides, setOverrides] = useState<GoalOverrides | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { load, reload } = useGoals();
 
-  useEffect(() => {
-    let isCurrent = true;
-    requestWithSession("/goals").then(
-      (body) => {
-        if (!isCurrent) return;
-        const goals = goalsResponseSchema.parse(body);
-        const readOverride = (name: TargetName) => (goals[name].isOverridden ? goals[name].value : null);
-        setOverrides({ calories: readOverride("calories"), protein: readOverride("protein"), carbs: readOverride("carbs"), fat: readOverride("fat") });
-      },
-      () => {
-        if (isCurrent) setLoadError("Couldn't load your goals. Try again.");
-      },
+  if (profileLoad.status !== "loaded" || load.status !== "loaded") {
+    return (
+      <GoalsPage>
+        {load.status === "failed" && <LoadFailed message={"Your daily goals couldn't be loaded."} onTryAgain={reload} />}
+      </GoalsPage>
     );
-    return () => {
-      isCurrent = false;
-    };
-  }, [requestWithSession]);
-
-  if (profileLoad.status !== "loaded" || overrides === null) {
-    return <GoalsPage>{loadError !== null && <Footnote isError>{loadError}</Footnote>}</GoalsPage>;
   }
-  return <GoalsForm profile={profileLoad.profile} savedOverrides={overrides} />;
+  return <GoalsForm profile={profileLoad.profile} savedOverrides={readOverrides(load.data)} />;
 }
 
 function GoalsPage({ children, onSave, isBusy }: { children?: ReactNode; onSave?: () => void; isBusy?: boolean }) {
@@ -80,7 +65,7 @@ function GoalsPage({ children, onSave, isBusy }: { children?: ReactNode; onSave?
 
 function GoalsForm({ profile, savedOverrides }: { profile: Profile; savedOverrides: GoalOverrides }) {
   const router = useRouter();
-  const { requestWithSession } = useSession();
+  const backend = useBackend();
   const [overrides, setOverrides] = useState<GoalOverrides>(savedOverrides);
   // What the user typed in each field; null shows the target in force.
   const [drafts, setDrafts] = useState<Drafts>(noDrafts);
@@ -105,7 +90,7 @@ function GoalsForm({ profile, savedOverrides }: { profile: Profile; savedOverrid
     setIsBusy(true);
     setError(null);
     try {
-      goalsResponseSchema.parse(await requestWithSession("/goals", { method: "PUT", body: overrides }));
+      await backend.saveGoalOverrides(overrides);
       router.back();
     } catch {
       setError("Couldn't save your goals. Try again.");

@@ -46,7 +46,7 @@ const noMicronutrients = {
 // saturated fat; mg for the minerals, vitamins C and E; µg for vitamins A, D, K, B12 and folate.
 const brandedPerGram = {
   ...noMicronutrients,
-  kcal: 3.12,
+  calories: 3.12,
   protein: 0.125,
   carbs: 0.4062,
   fat: 0.0625,
@@ -59,7 +59,7 @@ const brandedPerGram = {
 };
 
 const srLegacyPerGram = {
-  kcal: 0.89,
+  calories: 0.89,
   protein: 0.0109,
   carbs: 0.2284,
   fat: 0.0033,
@@ -83,7 +83,7 @@ const srLegacyPerGram = {
 
 const foundationPerGram = {
   ...noMicronutrients,
-  kcal: 0.85,
+  calories: 0.85,
   protein: 0.0073,
   carbs: 0.201,
   fat: 0.0022,
@@ -216,7 +216,7 @@ describe("food routes", () => {
       const response = await app.inject({ method: "GET", url: "/foods/search?q=banana", headers });
 
       expect(response.statusCode).toBe(502);
-      expect(response.json()).toEqual({ error: "food_search_unavailable" });
+      expect(response.json()).toEqual({ error: "usda_unavailable" });
     });
 
     it("answers 502 when USDA answers something that is not a search result", async () => {
@@ -225,7 +225,7 @@ describe("food routes", () => {
       const response = await app.inject({ method: "GET", url: "/foods/search?q=banana", headers });
 
       expect(response.statusCode).toBe(502);
-      expect(response.json()).toEqual({ error: "food_search_unavailable" });
+      expect(response.json()).toEqual({ error: "usda_unavailable" });
     });
 
     it("needs a session", async () => {
@@ -371,7 +371,7 @@ describe("food routes", () => {
       const response = await app.inject({ method: "GET", url: "/foods/173944", headers });
 
       expect(response.statusCode).toBe(502);
-      expect(response.json()).toEqual({ error: "food_search_unavailable" });
+      expect(response.json()).toEqual({ error: "usda_unavailable" });
     });
 
     it("needs a session", async () => {
@@ -446,7 +446,7 @@ describe("food routes", () => {
       const response = await app.inject({ method: "GET", url: "/foods/search?q=banana", headers });
 
       expect(response.statusCode).toBe(502);
-      expect(response.json()).toEqual({ error: "food_search_unavailable" });
+      expect(response.json()).toEqual({ error: "usda_unavailable" });
     });
 
     it("answers 502 when USDA cannot be reached", async () => {
@@ -473,7 +473,7 @@ describe("food routes", () => {
       const response = await app.inject({ method: "GET", url: "/foods/search?q=banana", headers });
 
       expect(response.statusCode).toBe(502);
-      expect(response.json()).toEqual({ error: "food_search_unavailable" });
+      expect(response.json()).toEqual({ error: "usda_unavailable" });
     });
 
     it("answers 502 without calling USDA when no key is set", async () => {

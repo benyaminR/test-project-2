@@ -39,3 +39,9 @@ const fullMonthNames = [
 export function formatMonthTitle(year: number, month: number): string {
   return `${fullMonthNames[month - 1]} ${year}`;
 }
+
+// The local time of a moment, as hours and minutes: "8:12", "14:05".
+export function formatLoggedTime(isoTimestamp: string): string {
+  const time = new Date(isoTimestamp);
+  return `${time.getHours()}:${String(time.getMinutes()).padStart(2, "0")}`;
+}

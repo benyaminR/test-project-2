@@ -25,6 +25,7 @@ export const colors = {
   limitBar: "#8B8A86",
   fill: "#F0EFEB",
   fillStrong: "#E8E7E2",
+  toast: "#1F1E1D",
 };
 
 export const cardShadow = {

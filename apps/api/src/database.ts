@@ -30,7 +30,7 @@ export function openDatabase(path: string): AppDatabase {
       height_cm REAL NOT NULL,
       weight_kg REAL NOT NULL,
       activity_level TEXT NOT NULL,
-      goal TEXT NOT NULL,
+      weight_goal TEXT NOT NULL,
       units TEXT NOT NULL
     );
     -- One row per user once they set a target; NULL means "calculated".
@@ -55,7 +55,8 @@ export function openDatabase(path: string): AppDatabase {
       serving_grams REAL,
       grams REAL NOT NULL,
       unit TEXT NOT NULL,
-      quantity REAL NOT NULL
+      quantity REAL NOT NULL,
+      logged_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS log_entries_by_day ON log_entries (user_id, date);
   `);

@@ -8,18 +8,17 @@ import {
   type NewLogEntry,
   type RecentFood,
   type Units,
-  foodSearchResponseSchema,
   getLocalDate,
   logDateSchema,
   mealSchema,
-  recentFoodsResponseSchema,
   scaleNutrients,
 } from "@plate/shared";
 import { SearchUnavailable, SheetButton, SheetHeader, useCloseAddFood } from "../../src/add-food-sheet";
 import { formatAmount, formatKcal, scaleNutrientsToBasis, getNutritionBasis } from "../../src/food-amounts";
+import { useLoad } from "../../src/load";
 import { mealLabels } from "../../src/meals";
 import { useProfile } from "../../src/profile";
-import { useSession } from "../../src/session";
+import { useBackend } from "../../src/session";
 import { cardShadow, colors } from "../../src/theme";
 
 // How long typing pauses before the search runs.
@@ -34,7 +33,7 @@ type FoodSearch =
 export default function AddFoodScreen() {
   const router = useRouter();
   const closeAddFood = useCloseAddFood();
-  const { requestWithSession } = useSession();
+  const backend = useBackend();
   const params = useLocalSearchParams<{ meal?: string; date?: string }>();
   const meal = mealSchema.safeParse(params.meal);
   const date = logDateSchema.safeParse(params.date);
@@ -53,14 +52,13 @@ export default function AddFoodScreen() {
       }
       setSearch({ status: "searching", query: trimmed });
       try {
-        const answer = await requestWithSession(`/foods/search?q=${encodeURIComponent(trimmed)}`);
-        const { foods } = foodSearchResponseSchema.parse(answer);
+        const foods = await backend.searchFoods(trimmed);
         if (searchNumber === latestSearchNumber.current) setSearch({ status: "found", query: trimmed, foods });
       } catch {
         if (searchNumber === latestSearchNumber.current) setSearch({ status: "failed", query: trimmed });
       }
     },
-    [requestWithSession],
+    [backend],
   );
 
   useEffect(() => {
@@ -102,7 +100,9 @@ export default function AddFoodScreen() {
         />
       </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        {query.trim() === "" && (
+        {search.status === "failed" && <SearchUnavailable onTryAgain={() => runSearch(search.query)} />}
+        {/* Recent foods need no USDA call, so they stay under the message when search is down. */}
+        {(query.trim() === "" || search.status === "failed") && (
           <RecentFoods
             meal={meal.success ? meal.data : "breakfast"}
             date={date.success ? date.data : getLocalDate(new Date())}
@@ -110,7 +110,6 @@ export default function AddFoodScreen() {
           />
         )}
         {search.status === "searching" && <ActivityIndicator style={styles.searching} color={colors.textSecondary} />}
-        {search.status === "failed" && <SearchUnavailable onTryAgain={() => runSearch(search.query)} />}
         {search.status === "found" && search.foods.length === 0 && (
           <Text style={styles.noFoods}>No foods found</Text>
         )}
@@ -133,32 +132,20 @@ export default function AddFoodScreen() {
 
 // The foods logged lately, to add again in one tap with their last amount; nothing when there are none.
 function RecentFoods({ meal, date, onAdded }: { meal: Meal; date: string; onAdded: () => void }) {
-  const { requestWithSession } = useSession();
+  const backend = useBackend();
   const { profileLoad } = useProfile();
   const units: Units = profileLoad.status === "loaded" ? profileLoad.profile.units : "metric";
-  const [recentFoods, setRecentFoods] = useState<RecentFood[]>([]);
+  const { load } = useLoad(backend.getRecentFoods);
+  const recentFoods = load.status === "loaded" ? load.data : [];
   const [isBusy, setIsBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let isCurrent = true;
-    requestWithSession("/recent-foods")
-      .then((answer) => recentFoodsResponseSchema.parse(answer))
-      .then(
-        ({ foods }) => isCurrent && setRecentFoods(foods),
-        () => undefined,
-      );
-    return () => {
-      isCurrent = false;
-    };
-  }, [requestWithSession]);
 
   async function addRecentFood({ food, unit, quantity }: RecentFood) {
     setIsBusy(true);
     setError(null);
     try {
       const body: NewLogEntry = { date, meal, food, unit, quantity };
-      await requestWithSession("/log/entries", { method: "POST", body });
+      await backend.addEntry(body);
       onAdded();
     } catch {
       setError("The food couldn't be added. Try again.");
@@ -205,7 +192,7 @@ function RecentFoodCard({
 }) {
   const { food, grams } = recentFood;
   const amount = formatAmount({ ...recentFood, serving: food.serving }, units);
-  const kcal = formatKcal(scaleNutrients(food.nutrientsPerGram, grams).kcal);
+  const kcal = formatKcal(scaleNutrients(food.nutrientsPerGram, grams).calories);
 
   return (
     <Pressable
@@ -238,7 +225,7 @@ function RecentFoodCard({
 // One food found: its name, its brand when it has one, and its kcal per serving or per 100 g.
 function FoodResult({ food, onPress }: { food: Food; onPress: () => void }) {
   const basis = getNutritionBasis(food);
-  const kcal = formatKcal(scaleNutrientsToBasis(food).kcal);
+  const kcal = formatKcal(scaleNutrientsToBasis(food).calories);
   const name = [food.name, food.brand].filter((part) => part !== null).join(", ");
 
   return (

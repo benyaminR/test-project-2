@@ -6,7 +6,7 @@ import { openDatabase } from "../src/database";
 import { fakeUsdaClient } from "./support/fake-usda-client";
 
 const noNutrients = {
-  kcal: 0,
+  calories: 0,
   protein: 0,
   carbs: 0,
   fat: 0,
@@ -33,7 +33,7 @@ const oats: Food = {
   fdcId: 173904,
   name: "Oats",
   brand: "Quaker",
-  nutrientsPerGram: { ...noNutrients, kcal: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
+  nutrientsPerGram: { ...noNutrients, calories: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
   serving: { label: "½ cup", grams: 40 },
 };
 
@@ -42,12 +42,12 @@ const chickenBreast: Food = {
   fdcId: 171477,
   name: "Chicken breast, roasted",
   brand: null,
-  nutrientsPerGram: { ...noNutrients, kcal: 1.6, protein: 0.31, fat: 0.036 },
+  nutrientsPerGram: { ...noNutrients, calories: 1.6, protein: 0.31, fat: 0.036 },
   serving: null,
 };
 
 function createNumberedFood(fdcId: number): Food {
-  return { fdcId, name: `Food ${fdcId}`, brand: null, nutrientsPerGram: { ...noNutrients, kcal: 1 }, serving: null };
+  return { fdcId, name: `Food ${fdcId}`, brand: null, nutrientsPerGram: { ...noNutrients, calories: 1 }, serving: null };
 }
 
 describe("GET /recent-foods", () => {

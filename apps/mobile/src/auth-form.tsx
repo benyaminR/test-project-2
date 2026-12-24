@@ -1,3 +1,4 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Children, Fragment, type ReactNode } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, type TextInputProps, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -56,12 +57,18 @@ export function AuthField({ label, isWrong, ...inputProps }: { label: string; is
   );
 }
 
-// A message under a field: red when it is an error, grey when it is a hint.
+// A message under a field: red with a warning icon when it is an error, grey when it is a hint.
 export function FieldMessage({ children, isError }: { children: ReactNode; isError?: boolean }) {
+  if (!isError) return <Text style={styles.hint}>{children}</Text>;
   return (
-    <Text style={isError ? styles.error : styles.hint} accessibilityRole={isError ? "alert" : undefined}>
-      {children}
-    </Text>
+    <View style={styles.errorRow}>
+      <View testID="warning-icon" style={styles.errorIcon}>
+        <Ionicons name="alert-circle-outline" size={17} color={colors.rose} />
+      </View>
+      <Text style={styles.error} accessibilityRole="alert">
+        {children}
+      </Text>
+    </View>
   );
 }
 
@@ -186,12 +193,21 @@ const styles = StyleSheet.create({
     padding: 0,
     color: colors.text,
   },
+  errorRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+    marginTop: 8,
+    marginHorizontal: 4,
+  },
+  errorIcon: {
+    marginTop: 1,
+  },
   error: {
+    flex: 1,
     color: colors.rose,
     fontSize: 14,
     lineHeight: 19,
-    marginTop: 8,
-    marginHorizontal: 4,
   },
   hint: {
     color: colors.textSecondary,

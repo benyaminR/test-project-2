@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { type SessionResponse, sessionResponseSchema } from "@plate/shared";
 import { ApiError, type ApiRequestOptions, requestApi } from "./api";
+import { type Backend, createBackend } from "./backend";
 
 const sessionKey = "session";
 
@@ -12,8 +13,8 @@ interface SessionContextValue {
   isLoading: boolean;
   startSession: (session: SessionResponse) => Promise<void>;
   endSession: () => Promise<void>;
-  // Calls the backend with the session token; a 401 ends the session, which shows Log in.
-  requestWithSession: (path: string, options?: Omit<ApiRequestOptions, "token">) => Promise<unknown>;
+  // The backend's routes, called with the session token; a 401 ends the session, which shows Log in.
+  backend: Backend;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -69,9 +70,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [session, endSession],
   );
 
+  const backend = useMemo(() => createBackend(requestWithSession), [requestWithSession]);
+
   const value = useMemo(
-    () => ({ session, isLoading, startSession, endSession, requestWithSession }),
-    [session, isLoading, startSession, endSession, requestWithSession],
+    () => ({ session, isLoading, startSession, endSession, backend }),
+    [session, isLoading, startSession, endSession, backend],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
@@ -81,4 +84,8 @@ export function useSession(): SessionContextValue {
   const value = useContext(SessionContext);
   if (value === null) throw new Error("useSession is used outside a SessionProvider");
   return value;
+}
+
+export function useBackend(): Backend {
+  return useSession().backend;
 }

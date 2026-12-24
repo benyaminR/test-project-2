@@ -24,7 +24,7 @@ export function registerFoods(app: FastifyInstance, usdaClient: UsdaClient): voi
       found = usdaSearchSchema.parse(await usdaClient.searchFoods(query.data.q));
     } catch (error) {
       request.log.warn({ err: error }, "USDA food search failed");
-      return refuse(reply, 502, "food_search_unavailable");
+      return refuse(reply, 502, "usda_unavailable");
     }
     const body: FoodSearchResponse = { foods: found.foods.map(convertUsdaFood) };
     return body;
@@ -39,7 +39,7 @@ export function registerFoods(app: FastifyInstance, usdaClient: UsdaClient): voi
       usdaFood = usdaFoodSchema.nullable().parse(await usdaClient.getFood(params.data.fdcId));
     } catch (error) {
       request.log.warn({ err: error }, "USDA food details failed");
-      return refuse(reply, 502, "food_search_unavailable");
+      return refuse(reply, 502, "usda_unavailable");
     }
     if (usdaFood === null) return refuse(reply, 404, "food_not_found");
     const body: Food = convertUsdaFood(usdaFood);

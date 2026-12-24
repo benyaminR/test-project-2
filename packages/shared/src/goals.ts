@@ -44,7 +44,7 @@ const activityFactors: Record<ActivityLevel, number> = {
   veryActive: 1.9,
 };
 
-const goalAdjustments: Record<WeightGoal, number> = { lose: -500, keep: 0, gain: 300 };
+const weightGoalAdjustments: Record<WeightGoal, number> = { lose: -500, keep: 0, gain: 300 };
 
 const calorieFloors: Record<Sex, number> = { female: 1200, male: 1500 };
 
@@ -59,15 +59,15 @@ function createTarget(calculated: number, override: number | null): Target {
     : { value: override, calculated, isOverridden: true };
 }
 
-// The daily targets of a profile: Mifflin-St Jeor × activity factor, adjusted for the goal and kept
+// The daily targets of a profile: Mifflin-St Jeor × activity factor, adjusted for the weight goal and kept
 // above the floor; protein from the weight, fat a share of the calories in force, carbs the rest.
 // An overridden target stays as set, and the calories in force flow into the calculated fat and carbs.
 export function calculateGoals(profile: Profile, overrides: GoalOverrides): GoalsResponse {
-  const { sex, age, heightCm, weightKg, activityLevel, goal } = profile;
+  const { sex, age, heightCm, weightKg, activityLevel, weightGoal } = profile;
   const bmr = 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === "male" ? 5 : -161);
   const calculatedCalories = Math.max(
     calorieFloors[sex],
-    Math.round(bmr * activityFactors[activityLevel] + goalAdjustments[goal]),
+    Math.round(bmr * activityFactors[activityLevel] + weightGoalAdjustments[weightGoal]),
   );
   const calories = createTarget(calculatedCalories, overrides.calories);
 

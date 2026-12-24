@@ -17,11 +17,11 @@ import {
 const testAccounts: { account: SignupRequest; profile: Profile }[] = [
   {
     account: { email: "tester@example.com", password: "testpass123" },
-    profile: { sex: "female", age: 30, heightCm: 165, weightKg: 60, activityLevel: "moderate", goal: "keep", units: "metric" },
+    profile: { sex: "female", age: 30, heightCm: 165, weightKg: 60, activityLevel: "moderate", weightGoal: "keep", units: "metric" },
   },
   {
     account: { email: "spare@example.com", password: "sparepass123" },
-    profile: { sex: "male", age: 40, heightCm: 180, weightKg: 80, activityLevel: "light", goal: "keep", units: "metric" },
+    profile: { sex: "male", age: 40, heightCm: 180, weightKg: 80, activityLevel: "light", weightGoal: "keep", units: "metric" },
   },
 ];
 
@@ -32,15 +32,15 @@ function createSeedFood(fdcId: number, name: string, perHundredGrams: Partial<Nu
 }
 
 const seedFoods = {
-  oats: createSeedFood(173904, "Oats", { kcal: 380, protein: 13.2, carbs: 67.7, fat: 6.5, fiber: 10.1, iron: 4.3, magnesium: 138 }, { label: "½ cup", grams: 40 }),
-  chickenBreast: createSeedFood(171477, "Chicken breast", { kcal: 160, protein: 31, fat: 3.6, sodium: 74, potassium: 256, zinc: 1 }),
-  banana: createSeedFood(173944, "Bananas, raw", { kcal: 89, protein: 1.1, carbs: 22.8, fat: 0.3, fiber: 2.6, sugar: 12.2, potassium: 358, vitaminC: 8.7 }, { label: "1 medium", grams: 118 }),
-  greekYogurt: createSeedFood(170903, "Greek yogurt, plain", { kcal: 59, protein: 10.2, carbs: 3.6, fat: 0.4, sugar: 3.2, calcium: 110, vitaminB12: 0.8 }, { label: "1 container", grams: 170 }),
-  brownRice: createSeedFood(169704, "Brown rice, cooked", { kcal: 123, protein: 2.7, carbs: 25.6, fat: 1, fiber: 1.6, magnesium: 39 }),
-  broccoli: createSeedFood(170379, "Broccoli", { kcal: 35, protein: 2.4, carbs: 7.2, fat: 0.4, fiber: 3.3, vitaminC: 64.9, vitaminK: 141, folate: 108 }),
-  salmon: createSeedFood(175168, "Salmon, cooked", { kcal: 206, protein: 22.1, fat: 12.4, saturatedFat: 2.5, sodium: 61, vitaminD: 13.1, vitaminB12: 2.8 }),
-  almonds: createSeedFood(170567, "Almonds", { kcal: 579, protein: 21.2, carbs: 21.6, fat: 49.9, fiber: 12.5, vitaminE: 25.6, magnesium: 270, calcium: 269 }),
-  egg: createSeedFood(171287, "Egg, whole", { kcal: 143, protein: 12.6, carbs: 0.7, fat: 9.5, saturatedFat: 3.1, sodium: 142, vitaminA: 160, vitaminD: 2 }, { label: "1 large", grams: 50 }),
+  oats: createSeedFood(173904, "Oats", { calories: 380, protein: 13.2, carbs: 67.7, fat: 6.5, fiber: 10.1, iron: 4.3, magnesium: 138 }, { label: "½ cup", grams: 40 }),
+  chickenBreast: createSeedFood(171477, "Chicken breast", { calories: 160, protein: 31, fat: 3.6, sodium: 74, potassium: 256, zinc: 1 }),
+  banana: createSeedFood(173944, "Bananas, raw", { calories: 89, protein: 1.1, carbs: 22.8, fat: 0.3, fiber: 2.6, sugar: 12.2, potassium: 358, vitaminC: 8.7 }, { label: "1 medium", grams: 118 }),
+  greekYogurt: createSeedFood(170903, "Greek yogurt, plain", { calories: 59, protein: 10.2, carbs: 3.6, fat: 0.4, sugar: 3.2, calcium: 110, vitaminB12: 0.8 }, { label: "1 container", grams: 170 }),
+  brownRice: createSeedFood(169704, "Brown rice, cooked", { calories: 123, protein: 2.7, carbs: 25.6, fat: 1, fiber: 1.6, magnesium: 39 }),
+  broccoli: createSeedFood(170379, "Broccoli", { calories: 35, protein: 2.4, carbs: 7.2, fat: 0.4, fiber: 3.3, vitaminC: 64.9, vitaminK: 141, folate: 108 }),
+  salmon: createSeedFood(175168, "Salmon, cooked", { calories: 206, protein: 22.1, fat: 12.4, saturatedFat: 2.5, sodium: 61, vitaminD: 13.1, vitaminB12: 2.8 }),
+  almonds: createSeedFood(170567, "Almonds", { calories: 579, protein: 21.2, carbs: 21.6, fat: 49.9, fiber: 12.5, vitaminE: 25.6, magnesium: 270, calcium: 269 }),
+  egg: createSeedFood(171287, "Egg, whole", { calories: 143, protein: 12.6, carbs: 0.7, fat: 9.5, saturatedFat: 3.1, sodium: 142, vitaminA: 160, vitaminD: 2 }, { label: "1 large", grams: 50 }),
 };
 
 type SeedEntry = [Meal, keyof typeof seedFoods, EntryUnit, number];

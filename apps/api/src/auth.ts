@@ -87,7 +87,7 @@ export function registerAuth(app: FastifyInstance, database: AppDatabase): void 
     if (publicRoutes.has(request.routeOptions.url ?? "")) return;
     const token = readBearerToken(request.headers.authorization);
     const session = token === undefined ? undefined : findSession.get(hashToken(token));
-    if (session === undefined) return refuse(reply, 401, "unauthorized");
+    if (session === undefined) return refuse(reply, 401, "not_logged_in");
     request.userId = session.user_id;
   });
 

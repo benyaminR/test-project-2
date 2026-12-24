@@ -12,6 +12,7 @@ import {
   scaleNutrients,
 } from "@plate/shared";
 import { formatAmount, formatGrams, formatKcal, formatOunces, formatFoodWeight } from "./food-amounts";
+import { formatWholeNumber } from "./measurements";
 import { Segmented } from "./form-ui";
 import { mealLabels } from "./meals";
 import { cardShadow, colors } from "./theme";
@@ -30,6 +31,18 @@ export interface EntryAmount {
   grams: number | null;
   // The amount as the backend takes it; ounces are sent as grams.
   entered: { unit: EntryUnit; quantity: number } | null;
+  // What − and + change the amount by: one serving, 10 g or 1 oz.
+  step: number;
+  // Adds `steps` steps (−1 for one less); the amount never goes to 0 or below.
+  changeBySteps: (steps: number) => void;
+  // False when one step less would leave no amount.
+  canStepDown: boolean;
+}
+
+// What − and + change an amount counted as `kind` by.
+function getAmountStep(kind: AmountKind, units: Units): number {
+  if (kind === "serving") return 1;
+  return units === "imperial" ? 1 : 10;
 }
 
 function parseAmount(text: string): number | null {
@@ -75,7 +88,14 @@ export function useEntryAmount({
     setKindState(next);
   }
 
-  return { kind, text, setText, setKind, grams, entered };
+  const step = getAmountStep(kind, units);
+
+  function changeBySteps(steps: number) {
+    const changed = Math.round(((typed ?? 0) + steps * step) * 100) / 100;
+    if (changed > 0) setText(String(changed));
+  }
+
+  return { kind, text, setText, setKind, grams, entered, step, changeBySteps, canStepDown: typed !== null && typed > step };
 }
 
 // Where a new entry's amount starts: one serving, else 100 g (4 oz in imperial units).
@@ -84,8 +104,20 @@ export function getStartingAmount(food: Food, units: Units): { kind: AmountKind;
   return { kind: "weight", text: units === "imperial" ? "4" : "100" };
 }
 
-// The food's name, brand (with `note` after it) and the kcal of the amount.
-export function FoodHero({ food, kcal, note }: { food: Food; kcal: number; note?: string }) {
+// The food's name, brand (with `note` after it), and the kcal of the amount with its weight.
+export function FoodHero({
+  food,
+  kcal,
+  grams,
+  units,
+  note,
+}: {
+  food: Food;
+  kcal: number;
+  grams: number | null;
+  units: Units;
+  note?: string;
+}) {
   return (
     <View style={[styles.card, styles.hero]}>
       <View style={styles.heroText}>
@@ -104,7 +136,7 @@ export function FoodHero({ food, kcal, note }: { food: Food; kcal: number; note?
         <Text style={styles.kcalNumber} accessibilityLabel="Calories">
           {formatKcal(kcal)}
         </Text>
-        <Text style={styles.kcalUnit}>kcal</Text>
+        <Text style={styles.kcalUnit}>{grams === null ? "kcal" : `kcal · ${formatFoodWeight(grams, units)}`}</Text>
       </View>
     </View>
   );
@@ -133,7 +165,8 @@ export function AmountCard({ amount, serving, units }: { amount: EntryAmount; se
         <Text style={styles.cardTitle}>Amount</Text>
         <Segmented options={options} value={amount.kind} onChange={amount.setKind} style={styles.unitSwitch} />
       </View>
-      <View style={styles.amountRow}>
+      <View style={styles.stepper}>
+        <StepButton label="Less" icon="remove" onPress={() => amount.changeBySteps(-1)} isDisabled={!amount.canStepDown} />
         <TextInput
           accessibilityLabel="Amount"
           value={amount.text}
@@ -142,6 +175,9 @@ export function AmountCard({ amount, serving, units }: { amount: EntryAmount; se
           selectTextOnFocus
           style={styles.amountInput}
         />
+        <StepButton label="More" icon="add" onPress={() => amount.changeBySteps(1)} />
+      </View>
+      <View style={styles.amountRow}>
         <Text style={styles.amountUnit}>{unitName}</Text>
         {equivalent !== null && <Text style={styles.amountEquivalent}>{equivalent}</Text>}
       </View>
@@ -151,6 +187,21 @@ export function AmountCard({ amount, serving, units }: { amount: EntryAmount; se
         </Text>
       )}
     </View>
+  );
+}
+
+function StepButton({ label, icon, onPress, isDisabled = false }: { label: string; icon: "add" | "remove"; onPress: () => void; isDisabled?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled }}
+      disabled={isDisabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.stepButton, pressed && styles.pressed, isDisabled && styles.disabled]}
+    >
+      <Ionicons name={icon} size={24} color={colors.accent} />
+    </Pressable>
   );
 }
 
@@ -166,13 +217,13 @@ export function MealPicker({ meal, onChange }: { meal: Meal; onChange: (meal: Me
   );
 }
 
-// The protein, carbs and fat of `grams` of the food, with what amount they are for.
-export function MacrosCard({ food, amount, units }: { food: Food; amount: EntryAmount; units: Units }) {
+// The protein, carbs and fat of `grams` of the food, with what amount they are for, or `basisLabel`.
+export function MacrosCard({ food, amount, units, basisLabel }: { food: Food; amount: EntryAmount; units: Units; basisLabel?: string }) {
   const nutrients = scaleNutrients(food.nutrientsPerGram, amount.grams ?? 0);
-  const basisLabel =
+  const amountLabel =
     amount.entered === null || amount.grams === null
       ? "Enter an amount"
-      : `Per ${formatAmount({ ...amount.entered, grams: amount.grams, serving: food.serving }, units)}`;
+      : (basisLabel ?? `Per ${formatAmount({ ...amount.entered, grams: amount.grams, serving: food.serving }, units)}`);
   const macros = [
     { label: "Protein", grams: nutrients.protein, color: colors.teal },
     { label: "Carbs", grams: nutrients.carbs, color: colors.amber },
@@ -184,7 +235,7 @@ export function MacrosCard({ food, amount, units }: { food: Food; amount: EntryA
     <View style={styles.card}>
       <View style={styles.cardHead}>
         <Text style={styles.cardTitle}>Macros</Text>
-        <Text style={styles.basis}>{basisLabel}</Text>
+        <Text style={styles.basis}>{amountLabel}</Text>
       </View>
       <View style={styles.macroBar}>
         {macroGrams > 0 &&
@@ -207,6 +258,17 @@ export function MacrosCard({ food, amount, units }: { food: Food; amount: EntryA
         ))}
       </View>
     </View>
+  );
+}
+
+// The nutrition of the amount in one line: "Per 170 g: 90 kcal · protein 18 g · carbs 5 g · fat 0 g".
+export function NutritionSummary({ food, grams, units }: { food: Food; grams: number | null; units: Units }) {
+  if (grams === null) return null;
+  const { calories, protein, carbs, fat } = scaleNutrients(food.nutrientsPerGram, grams);
+  return (
+    <Text style={styles.summary}>
+      {`Per ${formatFoodWeight(grams, units)}: ${formatKcal(calories)} kcal · protein ${formatWholeNumber(protein)} g · carbs ${formatWholeNumber(carbs)} g · fat ${formatWholeNumber(fat)} g`}
+    </Text>
   );
 }
 
@@ -308,19 +370,39 @@ const styles = StyleSheet.create({
   unitSwitch: {
     width: 150,
   },
+  stepper: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 4,
+  },
+  stepButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.accentSoft,
+  },
   amountRow: {
     flexDirection: "row",
     alignItems: "baseline",
+    justifyContent: "space-between",
     gap: 8,
-    marginTop: 4,
+    marginTop: 12,
   },
   amountInput: {
-    minWidth: 80,
-    fontSize: 34,
+    flex: 1,
+    minWidth: 0,
+    height: 48,
+    borderRadius: 16,
+    textAlign: "center",
+    fontSize: 24,
     fontWeight: "700",
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
     padding: 0,
     color: colors.text,
+    backgroundColor: colors.fill,
     fontVariant: ["tabular-nums"],
   },
   amountUnit: {
@@ -328,7 +410,6 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   amountEquivalent: {
-    marginLeft: "auto",
     fontSize: 15,
     color: colors.textSecondary,
     fontVariant: ["tabular-nums"],
@@ -388,6 +469,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500",
     color: colors.textSecondary,
+  },
+  summary: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textSecondary,
+    marginHorizontal: 20,
+    marginBottom: 12,
   },
   foot: {
     paddingHorizontal: 16,

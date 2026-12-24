@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Line, Rect } from "react-native-svg";
 import type { DaySummary, LogDate } from "@plate/shared";
 import { formatDayLabel } from "./dates";
-import { formatWholeNumber } from "./measurements";
+import { formatKcal } from "./food-amounts";
 import { colors } from "./theme";
 
 export type WeekChartMode = "calories" | "macros";
@@ -23,7 +23,7 @@ const weekdayAbbreviations = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function describeDay(day: DaySummary, mode: WeekChartMode): string {
   const label = formatDayLabel(day.date);
-  if (mode === "calories") return `${label}, ${formatWholeNumber(day.kcal)} kcal`;
+  if (mode === "calories") return `${label}, ${formatKcal(day.calories)} kcal`;
   return `${label}, ${macroBars.map(({ key }) => `${key} ${Math.round(day[key])} g`).join(", ")}`;
 }
 
@@ -49,7 +49,7 @@ export function WeekChart({
 
   const highest =
     mode === "calories"
-      ? Math.max(calorieTarget, ...days.map((day) => day.kcal))
+      ? Math.max(calorieTarget, ...days.map((day) => day.calories))
       : Math.max(...days.map((day) => day.protein + day.carbs + day.fat));
   const scaleMax = highest > 0 ? highest * 1.1 : 100;
   const convertToY = (value: number) => plotBottom - ((plotBottom - plotTop) * value) / scaleMax;
@@ -65,7 +65,7 @@ export function WeekChart({
         {days.map((day, index) => {
           const x = columnWidth * index + (columnWidth - barWidth) / 2;
           if (mode === "calories") {
-            const y = convertToY(day.kcal);
+            const y = convertToY(day.calories);
             const fill = day.date === today ? colors.accent : colors.accentLine;
             return <Rect key={day.date} x={x} y={y} width={barWidth} height={plotBottom - y} rx={6} fill={fill} />;
           }
@@ -92,10 +92,10 @@ export function WeekChart({
         <View
           style={[styles.goalLabel, { top: goalY - 14 }]}
           accessible
-          accessibilityLabel={`Calorie goal, ${formatWholeNumber(calorieTarget)} kcal`}
+          accessibilityLabel={`Calorie goal, ${formatKcal(calorieTarget)} kcal`}
         >
           <Text style={styles.goalTitle}>Goal</Text>
-          <Text style={styles.goalValue}>{formatWholeNumber(calorieTarget)}</Text>
+          <Text style={styles.goalValue}>{formatKcal(calorieTarget)}</Text>
         </View>
       )}
       <View style={[styles.columns, { width: plotWidth }]}>
@@ -123,7 +123,7 @@ export function WeekChart({
 // The colours of the Macros bars.
 export function MacroLegend() {
   return (
-    <View style={styles.legend}>
+    <View style={styles.legend} accessibilityLabel="Macros legend">
       {macroBars.map(({ key, label, color }) => (
         <View key={key} style={styles.legendItem}>
           <View style={[styles.legendSwatch, { backgroundColor: color }]} />

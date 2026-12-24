@@ -1,7 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   type DailyValues,
@@ -9,16 +8,16 @@ import {
   type Nutrients,
   getDailyValues,
   getLocalDate,
-  goalsResponseSchema,
   logDateSchema,
   upperLimitNutrients,
 } from "@plate/shared";
 import { formatDayLabel } from "../src/dates";
 import { useDayLog } from "../src/day-log";
 import { Footnote } from "../src/form-ui";
+import { useGoals } from "../src/goals";
+import { LoadFailed, Loading } from "../src/load";
 import { formatDecimal, formatWholeNumber } from "../src/measurements";
 import { useProfile } from "../src/profile";
-import { useSession } from "../src/session";
 import { cardShadow, colors } from "../src/theme";
 
 const nutrientDisplays: Record<Micronutrient, { label: string; unit: string }> = {
@@ -37,7 +36,7 @@ const nutrientDisplays: Record<Micronutrient, { label: string; unit: string }> =
   vitaminE: { label: "Vitamin E", unit: "mg" },
   vitaminK: { label: "Vitamin K", unit: "µg" },
   vitaminB12: { label: "Vitamin B12", unit: "µg" },
-  folate: { label: "Folate", unit: "µg" },
+  folate: { label: "Folate", unit: "µg DFE" },
 };
 
 // The nutrients to get enough of, in the order the screen shows them.
@@ -62,36 +61,6 @@ function formatNutrientAmount(value: number): string {
   return value < 10 ? formatDecimal(value) : formatWholeNumber(value);
 }
 
-type CalorieTargetLoad = { status: "loading" } | { status: "loaded"; calorieTarget: number } | { status: "failed" };
-
-// The calorie target in force, which the saturated fat limit is a share of.
-function useCalorieTarget(): { calorieTargetLoad: CalorieTargetLoad; reloadCalorieTarget: () => void } {
-  const { requestWithSession } = useSession();
-  const [calorieTargetLoad, setCalorieTargetLoad] = useState<CalorieTargetLoad>({ status: "loading" });
-  // Counts the reloads, so each one reads the goals again.
-  const [reloadCount, setReloadCount] = useState(0);
-
-  useEffect(() => {
-    let isCurrent = true;
-    requestWithSession("/goals")
-      .then((body) => goalsResponseSchema.parse(body).calories.value)
-      .then(
-        (calorieTarget) => isCurrent && setCalorieTargetLoad({ status: "loaded", calorieTarget }),
-        () => isCurrent && setCalorieTargetLoad({ status: "failed" }),
-      );
-    return () => {
-      isCurrent = false;
-    };
-  }, [requestWithSession, reloadCount]);
-
-  const reloadCalorieTarget = useCallback(() => {
-    setCalorieTargetLoad({ status: "loading" });
-    setReloadCount((count) => count + 1);
-  }, []);
-
-  return { calorieTargetLoad, reloadCalorieTarget };
-}
-
 export default function NutrientsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ date?: string }>();
@@ -99,18 +68,19 @@ export default function NutrientsScreen() {
   const date = parsedDate.success ? parsedDate.data : getLocalDate(new Date());
   const { load, reload } = useDayLog(date);
   const { profileLoad } = useProfile();
-  const { calorieTargetLoad, reloadCalorieTarget } = useCalorieTarget();
-  const isFailed = load.status === "failed" || calorieTargetLoad.status === "failed";
+  // The calorie target in force, which the saturated fat limit is a share of.
+  const { load: goalsLoad, reload: reloadGoals } = useGoals();
+  const isFailed = load.status === "failed" || goalsLoad.status === "failed";
 
   const dailyValues =
-    profileLoad.status === "loaded" && calorieTargetLoad.status === "loaded"
-      ? getDailyValues({ sex: profileLoad.profile.sex, age: profileLoad.profile.age, calorieTarget: calorieTargetLoad.calorieTarget })
+    profileLoad.status === "loaded" && goalsLoad.status === "loaded"
+      ? getDailyValues({ sex: profileLoad.profile.sex, age: profileLoad.profile.age, calorieTarget: goalsLoad.data.calories.value })
       : null;
 
   // Reads again only what could not be read.
   function tryAgain() {
     if (load.status === "failed") reload();
-    if (calorieTargetLoad.status === "failed") reloadCalorieTarget();
+    if (goalsLoad.status === "failed") reloadGoals();
   }
 
   return (
@@ -127,27 +97,23 @@ export default function NutrientsScreen() {
         </Text>
         <Text style={styles.subtitle}>{formatDayLabel(date)} · eaten / daily value</Text>
         {isFailed && (
-          <View style={styles.failed}>
-            <Text style={styles.failedText} accessibilityRole="alert">
-              {load.status === "failed" ? "Your log couldn't be loaded." : "Your daily goals couldn't be loaded."}
-            </Text>
-            <Pressable accessibilityRole="button" onPress={tryAgain} hitSlop={8}>
-              <Text style={styles.tryAgain}>Try again</Text>
-            </Pressable>
-          </View>
+          <LoadFailed
+            message={load.status === "failed" ? "Your log couldn't be loaded." : "Your daily goals couldn't be loaded."}
+            onTryAgain={tryAgain}
+          />
         )}
         {load.status === "loaded" && dailyValues !== null ? (
           <>
             <Text style={styles.sectionTitle}>Limits</Text>
             <Text style={styles.limitsNote}>Upper limits. Stay under 100%.</Text>
-            <NutrientGrid nutrients={upperLimitNutrients} totals={load.dayLog.totals} dailyValues={dailyValues} isLimit />
+            <NutrientGrid nutrients={upperLimitNutrients} totals={load.data.totals} dailyValues={dailyValues} isLimit />
             <Text style={styles.sectionTitle}>Vitamins & minerals</Text>
-            <NutrientGrid nutrients={intakeNutrients} totals={load.dayLog.totals} dailyValues={dailyValues} isLimit={false} />
+            <NutrientGrid nutrients={intakeNutrients} totals={load.data.totals} dailyValues={dailyValues} isLimit={false} />
           </>
         ) : (
-          !isFailed && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />
+          !isFailed && <Loading />
         )}
-        <Footnote>{"Some foods don't list every nutrient."}</Footnote>
+        <Footnote>{"Nutrients USDA doesn't list for a food count as 0."}</Footnote>
       </ScrollView>
     </SafeAreaView>
   );
@@ -164,20 +130,43 @@ function NutrientGrid({
   dailyValues: DailyValues;
   isLimit: boolean;
 }) {
+  // Two cards a row; a limit past 100% takes a row of its own, and a card left alone stays half width.
+  const rows: Micronutrient[][] = [];
+  for (const nutrient of nutrients) {
+    const isOver = isLimit && calculatePercent(totals[nutrient], dailyValues[nutrient]) > 100;
+    const lastRow = rows[rows.length - 1];
+    const isLastRowOpen = lastRow !== undefined && lastRow.length === 1 && !isOverRow(lastRow);
+    if (!isOver && isLastRowOpen) lastRow.push(nutrient);
+    else rows.push([nutrient]);
+  }
+
+  function isOverRow(row: Micronutrient[]): boolean {
+    return isLimit && row.length === 1 && row[0] !== undefined && calculatePercent(totals[row[0]], dailyValues[row[0]]) > 100;
+  }
+
   return (
     <View style={styles.grid}>
-      {nutrients.map((nutrient) => (
-        <NutrientCard key={nutrient} nutrient={nutrient} eaten={totals[nutrient]} dailyValue={dailyValues[nutrient]} isLimit={isLimit} />
+      {rows.map((row) => (
+        <View key={row.join()} style={styles.gridRow}>
+          {row.map((nutrient) => (
+            <NutrientCard key={nutrient} nutrient={nutrient} eaten={totals[nutrient]} dailyValue={dailyValues[nutrient]} isLimit={isLimit} />
+          ))}
+          {row.length === 1 && !isOverRow(row) && <View style={styles.gridSpacer} />}
+        </View>
       ))}
     </View>
   );
+}
+
+function calculatePercent(eaten: number, dailyValue: number): number {
+  return Math.round((eaten / dailyValue) * 100);
 }
 
 // One nutrient: the % of its daily value, what was eaten of it, and a bar that stops at full width.
 // An upper limit's card turns orange past 100%; another nutrient's bar turns teal at 100%.
 function NutrientCard({ nutrient, eaten, dailyValue, isLimit }: { nutrient: Micronutrient; eaten: number; dailyValue: number; isLimit: boolean }) {
   const { label, unit } = nutrientDisplays[nutrient];
-  const percent = Math.round((eaten / dailyValue) * 100);
+  const percent = calculatePercent(eaten, dailyValue);
   const barPercent = Math.min(percent, 100);
   const isOver = isLimit && percent > 100;
   const fillColor = isOver ? colors.orange : isLimit ? colors.limitBar : percent >= 100 ? colors.teal : colors.accent;
@@ -241,27 +230,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 8,
   },
-  loading: {
-    marginVertical: 16,
-  },
-  failed: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    marginHorizontal: 20,
-    marginVertical: 12,
-  },
-  failedText: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.rose,
-  },
-  tryAgain: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.accent,
-  },
   sectionTitle: {
     fontSize: 20,
     fontWeight: "700",
@@ -279,15 +247,19 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
     gap: 10,
     marginHorizontal: 16,
     marginBottom: 6,
   },
+  gridRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  gridSpacer: {
+    flex: 1,
+  },
   card: {
-    flexBasis: "47%",
-    flexGrow: 1,
+    flex: 1,
     paddingTop: 14,
     paddingHorizontal: 14,
     paddingBottom: 13,
@@ -296,7 +268,6 @@ const styles = StyleSheet.create({
     ...cardShadow,
   },
   cardOver: {
-    flexBasis: "100%",
     backgroundColor: colors.orangeWash,
     borderWidth: 1.5,
     borderColor: colors.orangeLine,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type Nutrients, foodSchema, foodSearchResponseSchema, scaleNutrients } from "../src";
 
 const nutrientsPerGram: Nutrients = {
-  kcal: 0.89,
+  calories: 0.89,
   protein: 0.0109,
   carbs: 0.2284,
   fat: 0.0033,
@@ -64,7 +64,7 @@ describe("scaleNutrients", () => {
   it("gives the nutrients of a weight of the food", () => {
     const nutrients = scaleNutrients(nutrientsPerGram, 100);
 
-    expect(nutrients.kcal).toBeCloseTo(89);
+    expect(nutrients.calories).toBeCloseTo(89);
     expect(nutrients.protein).toBeCloseTo(1.09);
     expect(nutrients.potassium).toBeCloseTo(358);
     expect(nutrients.folate).toBeCloseTo(20);

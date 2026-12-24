@@ -32,12 +32,12 @@ export function registerSummary(app: FastifyInstance, database: AppDatabase): vo
       dates.push(addDays(from, dates.length));
     }
 
-    const days = new Map(dates.map((date) => [date, { date, kcal: 0, protein: 0, carbs: 0, fat: 0 }]));
+    const days = new Map(dates.map((date) => [date, { date, calories: 0, protein: 0, carbs: 0, fat: 0 }]));
     for (const row of findRangeEntries.all(request.userId, from, to)) {
       const day = days.get(row.date);
       if (day === undefined) continue;
       const nutrients = scaleNutrients(nutrientsSchema.parse(JSON.parse(row.nutrients_per_gram)), row.grams);
-      day.kcal += nutrients.kcal;
+      day.calories += nutrients.calories;
       day.protein += nutrients.protein;
       day.carbs += nutrients.carbs;
       day.fat += nutrients.fat;

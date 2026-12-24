@@ -1,11 +1,4 @@
-import {
-  type ErrorCode,
-  type LoginRequest,
-  type SessionResponse,
-  type SignupRequest,
-  errorResponseSchema,
-  sessionResponseSchema,
-} from "@plate/shared";
+import { type ErrorCode, errorResponseSchema } from "@plate/shared";
 
 export const apiUrl = process.env.EXPO_PUBLIC_API_URL || "http://localhost:3000";
 
@@ -42,12 +35,4 @@ export async function requestApi(path: string, { method = "GET", body, token }: 
     throw new ApiError(response.status, error.success ? error.data.error : undefined);
   }
   return response.status === 204 ? undefined : response.json();
-}
-
-export async function signUp(request: SignupRequest): Promise<SessionResponse> {
-  return sessionResponseSchema.parse(await requestApi("/auth/signup", { method: "POST", body: request }));
-}
-
-export async function logIn(request: LoginRequest): Promise<SessionResponse> {
-  return sessionResponseSchema.parse(await requestApi("/auth/login", { method: "POST", body: request }));
 }

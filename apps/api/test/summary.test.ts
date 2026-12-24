@@ -6,7 +6,7 @@ import { openDatabase } from "../src/database";
 import { fakeUsdaClient } from "./support/fake-usda-client";
 
 const noNutrients = {
-  kcal: 0,
+  calories: 0,
   protein: 0,
   carbs: 0,
   fat: 0,
@@ -33,7 +33,7 @@ const chickenBreast: Food = {
   fdcId: 171477,
   name: "Chicken breast, roasted",
   brand: null,
-  nutrientsPerGram: { ...noNutrients, kcal: 1.6, protein: 0.31, fat: 0.036 },
+  nutrientsPerGram: { ...noNutrients, calories: 1.6, protein: 0.31, fat: 0.036 },
   serving: null,
 };
 
@@ -42,7 +42,7 @@ const oats: Food = {
   fdcId: 173904,
   name: "Oats",
   brand: "Quaker",
-  nutrientsPerGram: { ...noNutrients, kcal: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
+  nutrientsPerGram: { ...noNutrients, calories: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
   serving: { label: "½ cup", grams: 40 },
 };
 
@@ -81,17 +81,17 @@ describe("GET /summary", () => {
     const response = await getSummary("from=2026-12-17&to=2026-12-23");
 
     expect(response.statusCode).toBe(200);
-    const zero = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+    const zero = { calories: 0, protein: 0, carbs: 0, fat: 0 };
     expect(response.json()).toEqual({
       days: [
-        { date: "2026-12-17", kcal: 380, protein: 13, carbs: 68, fat: 6.5 },
+        { date: "2026-12-17", calories: 380, protein: 13, carbs: 68, fat: 6.5 },
         { date: "2026-12-18", ...zero },
         { date: "2026-12-19", ...zero },
         // 150 g of chicken (240 kcal, 46.5 g protein, 5.4 g fat) and 80 g of oats (304 kcal, 10.4 g protein, 54.4 g carbs, 5.2 g fat).
-        { date: "2026-12-20", kcal: 544, protein: expect.closeTo(56.9, 5), carbs: expect.closeTo(54.4, 5), fat: expect.closeTo(10.6, 5) },
+        { date: "2026-12-20", calories: 544, protein: expect.closeTo(56.9, 5), carbs: expect.closeTo(54.4, 5), fat: expect.closeTo(10.6, 5) },
         { date: "2026-12-21", ...zero },
         { date: "2026-12-22", ...zero },
-        { date: "2026-12-23", kcal: 320, protein: 62, carbs: 0, fat: expect.closeTo(7.2, 5) },
+        { date: "2026-12-23", calories: 320, protein: 62, carbs: 0, fat: expect.closeTo(7.2, 5) },
       ],
     });
   });
@@ -102,7 +102,7 @@ describe("GET /summary", () => {
 
     const response = await getSummary("from=2026-12-23&to=2026-12-23");
 
-    expect(response.json()).toEqual({ days: [{ date: "2026-12-23", kcal: 0, protein: 0, carbs: 0, fat: 0 }] });
+    expect(response.json()).toEqual({ days: [{ date: "2026-12-23", calories: 0, protein: 0, carbs: 0, fat: 0 }] });
   });
 
   it("refuses dates that aren't ones, a `to` before `from`, or more than a year of days", async () => {

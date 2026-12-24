@@ -1,7 +1,8 @@
 import { userEvent } from "@testing-library/react-native";
-import { renderRouter, screen, within } from "expo-router/testing-library";
-import { type Food, type LogEntry, type Profile } from "@plate/shared";
-import { fakeLogBackend, noNutrients } from "./support/fake-log-backend";
+import { act, renderRouter, screen, within } from "expo-router/testing-library";
+import { AppState, type AppStateStatus } from "react-native";
+import { type Food, type Profile } from "@plate/shared";
+import { type StartEntry, fakeLogBackend, noNutrients } from "./support/fake-log-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -13,7 +14,7 @@ const testerProfile: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -22,7 +23,7 @@ const chickenBreast: Food = {
   fdcId: 171477,
   name: "Chicken breast",
   brand: null,
-  nutrientsPerGram: { ...noNutrients, kcal: 1.6, protein: 0.31, fat: 0.036 },
+  nutrientsPerGram: { ...noNutrients, calories: 1.6, protein: 0.31, fat: 0.036 },
   serving: null,
 };
 
@@ -31,7 +32,7 @@ const oats: Food = {
   fdcId: 173904,
   name: "Oats",
   brand: "Quaker",
-  nutrientsPerGram: { ...noNutrients, kcal: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
+  nutrientsPerGram: { ...noNutrients, calories: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
   serving: { label: "½ cup", grams: 40 },
 };
 
@@ -40,7 +41,7 @@ const now = new Date(2026, 11, 23, 9, 30);
 const today = "2026-12-23";
 const yesterday = "2026-12-22";
 
-type StartEntry = Omit<LogEntry, "id" | "nutrients">;
+
 
 function createOatsEntry(date: string, grams = 80): StartEntry {
   return { date, meal: "breakfast", food: oats, unit: "grams", quantity: grams, grams };
@@ -78,6 +79,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 
 async function openToday() {
@@ -193,6 +195,48 @@ describe("a past day", () => {
   });
 });
 
+describe("going back to today", () => {
+  it("shows today again when the Today tab is tapped on a past day", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsEntry(today)] });
+    const user = await openToday();
+    await goToYesterday(user);
+
+    await user.press(screen.getByRole("button", { name: /^Today/ }));
+
+    expect(await screen.findByText("Wed 23 Dec")).toBeVisible();
+    expect(await within(getMealCard("Breakfast")).findByText("304 kcal")).toBeVisible();
+  });
+
+  it("shows today again when the app comes back to the front on a past day", async () => {
+    const appStateListeners: ((state: AppStateStatus) => void)[] = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((type, listener) => {
+      if (type === "change") appStateListeners.push(listener);
+      return { remove: () => {} };
+    });
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsEntry(today)] });
+    const user = await openToday();
+    await goToYesterday(user);
+
+    await act(async () => {
+      for (const listener of appStateListeners) listener("active");
+    });
+
+    expect(await screen.findByText("Wed 23 Dec")).toBeVisible();
+    expect(await within(getMealCard("Breakfast")).findByText("304 kcal")).toBeVisible();
+  });
+
+  it("keeps a day opened from History", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [createChickenEntry("2026-12-20")] });
+    const user = userEvent.setup();
+    await renderRouter("./app", { initialUrl: "/history" });
+
+    await user.press(await screen.findByRole("button", { name: "Open Sun 20, 240 kcal eaten" }));
+
+    expect(await screen.findByText("Sun 20 Dec")).toBeVisible();
+    expect(await within(getMealCard("Lunch")).findByText("240 kcal")).toBeVisible();
+  });
+});
+
 describe("the calendar", () => {
   it("opens any past day, and no future day", async () => {
     const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenEntry("2026-12-05"), createOatsEntry("2026-11-30")] });
@@ -276,7 +320,43 @@ describe("History", () => {
     expect(screen.getByRole("button", { name: "Wed 23 Dec, protein 62 g, carbs 0 g, fat 7 g" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Fri 18 Dec, protein 0 g, carbs 0 g, fat 0 g" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /kcal$/ })).toBeNull();
-    for (const macro of ["Protein", "Carbs", "Fat"]) expect(screen.getByText(macro)).toBeVisible();
+    const legend = screen.getByLabelText("Macros legend");
+    for (const macro of ["Protein", "Carbs", "Fat"]) expect(within(legend).getByText(macro)).toBeVisible();
+  });
+
+  it("shows the 7-day average kcal, protein, carbs and fat", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: weekEntries });
+
+    await openHistory();
+
+    // 864 kcal, 118.9 g protein, 54.4 g carbs and 17.8 g fat over the 7 days.
+    expect(screen.getByText("7-day average")).toBeVisible();
+    expect(within(screen.getByLabelText("Average kcal")).getByText("123")).toBeVisible();
+    expect(within(screen.getByLabelText("Average protein")).getByText(/^17/)).toBeVisible();
+    expect(within(screen.getByLabelText("Average carbs")).getByText(/^8/)).toBeVisible();
+    expect(within(screen.getByLabelText("Average fat")).getByText(/^3/)).toBeVisible();
+  });
+
+  it("lists the 7 days under Days, newest first, and opens one when it is tapped", async () => {
+    const backend = fakeLogBackend({ profile: testerProfile, entries: weekEntries });
+    const user = await openHistory();
+
+    expect(screen.getByText("Days")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /^Open / }).map((row) => row.props.accessibilityLabel)).toEqual([
+      "Open Today, 320 kcal eaten",
+      "Open Tue 22, 0 kcal eaten",
+      "Open Mon 21, 0 kcal eaten",
+      "Open Sun 20, 544 kcal eaten",
+      "Open Sat 19, 0 kcal eaten",
+      "Open Fri 18, 0 kcal eaten",
+      "Open Thu 17, 0 kcal eaten",
+    ]);
+
+    await user.press(screen.getByRole("button", { name: "Open Sun 20, 544 kcal eaten" }));
+
+    expect(await screen.findByText("Sun 20 Dec")).toBeVisible();
+    expect(await within(getMealCard("Lunch")).findByText("240 kcal")).toBeVisible();
+    expect(backend.requests.some(({ path }) => path === "/log?date=2026-12-20")).toBe(true);
   });
 
   it("opens a day on Today when it is tapped", async () => {

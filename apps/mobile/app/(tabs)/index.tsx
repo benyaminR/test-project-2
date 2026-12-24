@@ -1,14 +1,17 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { type ComponentProps, useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { type ComponentProps, useCallback, useEffect, useState } from "react";
+import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import {
+  type DailyValues,
   type LogDate,
   type LogEntry,
   type Meal,
   type MealLog,
+  type Nutrients,
   type Units,
   addDays,
+  getDailyValues,
   getLocalDate,
   logDateSchema,
   mealSchema,
@@ -18,10 +21,11 @@ import { DayCalendar } from "../../src/day-calendar";
 import { useDayLog } from "../../src/day-log";
 import { formatAmount, formatKcal } from "../../src/food-amounts";
 import { useGoals } from "../../src/goals";
+import { LoadFailed, Loading } from "../../src/load";
 import { mealLabels } from "../../src/meals";
 import { useProfile } from "../../src/profile";
 import { TabScreen } from "../../src/tab-screen";
-import { TodayDashboard } from "../../src/today-dashboard";
+import { NutrientChips, TodayDashboard } from "../../src/today-dashboard";
 import { cardShadow, colors } from "../../src/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -43,11 +47,16 @@ export default function TodayScreen() {
   const date = pastDate.success && pastDate.data < today ? pastDate.data : today;
   const router = useRouter();
   const showDay = (day: LogDate) => router.setParams({ date: day < today ? day : undefined });
+  useShowTodayOnReturn(setToday);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const { load, reload } = useDayLog(date);
-  const goals = useGoals();
+  const { load: goalsLoad, reload: reloadGoals } = useGoals();
   const { profileLoad } = useProfile();
   const units: Units = profileLoad.status === "loaded" ? profileLoad.profile.units : "metric";
+  const dailyValues =
+    profileLoad.status === "loaded" && goalsLoad.status === "loaded"
+      ? getDailyValues({ ...profileLoad.profile, calorieTarget: goalsLoad.data.calories.value })
+      : null;
 
   return (
     <TabScreen
@@ -107,35 +116,49 @@ export default function TodayScreen() {
           <Ionicons name="arrow-forward" size={15} color={colors.accent} />
         </Pressable>
       )}
-      {goals !== null && load.status === "loaded" && <TodayDashboard goals={goals} totals={load.dayLog.totals} />}
-      <NutrientsLink date={date} />
-      <Text style={styles.sectionTitle}>Meals</Text>
-      {load.status === "loading" && <ActivityIndicator style={styles.loading} color={colors.textSecondary} />}
-      {load.status === "failed" && (
-        <View style={styles.failed}>
-          <Text style={styles.failedText} accessibilityRole="alert">
-            {"Your log couldn't be loaded."}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={reload} hitSlop={8}>
-            <Text style={styles.tryAgain}>Try again</Text>
-          </Pressable>
-        </View>
+      {goalsLoad.status === "failed" && <LoadFailed message={"Your daily goals couldn't be loaded."} onTryAgain={reloadGoals} />}
+      {goalsLoad.status === "loaded" && load.status === "loaded" && (
+        <TodayDashboard goals={goalsLoad.data} totals={load.data.totals} />
       )}
+      <NutrientsLink date={date} totals={load.status === "loaded" ? load.data.totals : null} dailyValues={dailyValues} />
+      <Text style={styles.sectionTitle}>Meals</Text>
+      {load.status === "loading" && <Loading />}
+      {load.status === "failed" && <LoadFailed message={"Your log couldn't be loaded."} onTryAgain={reload} />}
       {mealSchema.options.map((meal) => (
         <MealCard
           key={meal}
           meal={meal}
           date={date}
           units={units}
-          mealLog={load.status === "loaded" ? load.dayLog.meals.find((each) => each.meal === meal) : undefined}
+          mealLog={load.status === "loaded" ? load.data.meals.find((each) => each.meal === meal) : undefined}
         />
       ))}
     </TabScreen>
   );
 }
 
-// Opens the Nutrients screen for the day shown.
-function NutrientsLink({ date }: { date: string }) {
+// Shows today again when the app comes back to the front or the Today tab is tapped, whichever day
+// was shown before; a day opened from History still shows, as that is neither.
+function useShowTodayOnReturn(setToday: (today: LogDate) => void) {
+  const navigation = useNavigation();
+
+  useEffect(() => {
+    const showToday = () => {
+      setToday(getLocalDate(new Date()));
+      navigation.setParams({ date: undefined } as never);
+    };
+    const appStateSubscription = AppState.addEventListener("change", (state) => state === "active" && showToday());
+    // `tabPress` is a tab navigator event; this screen is a tab.
+    const removeTabPressListener = navigation.addListener("tabPress" as never, showToday);
+    return () => {
+      appStateSubscription.remove();
+      removeTabPressListener();
+    };
+  }, [navigation, setToday]);
+}
+
+// Opens the Nutrients screen for the day shown, with chips for the nutrients to watch.
+function NutrientsLink({ date, totals, dailyValues }: { date: string; totals: Nutrients | null; dailyValues: DailyValues | null }) {
   const router = useRouter();
   return (
     <Pressable
@@ -149,6 +172,7 @@ function NutrientsLink({ date }: { date: string }) {
         <Text style={styles.nutrientsLinkLabel}>See all 16</Text>
         <Ionicons name="chevron-forward" size={16} color={colors.accent} />
       </View>
+      {totals !== null && dailyValues !== null && <NutrientChips totals={totals} dailyValues={dailyValues} />}
     </Pressable>
   );
 }
@@ -169,7 +193,7 @@ function MealCard({ meal, date, units, mealLog }: { meal: Meal; date: string; un
         <View style={styles.mealText}>
           <Text style={styles.mealName}>{mealLabels[meal]}</Text>
           <Text style={styles.mealSummary}>
-            {mealLog === undefined ? " " : entries.length === 0 ? "Nothing logged yet" : `${formatKcal(mealLog.totals.kcal)} kcal`}
+            {mealLog === undefined ? " " : entries.length === 0 ? "Nothing logged yet" : `${formatKcal(mealLog.totals.calories)} kcal`}
           </Text>
         </View>
         <Pressable
@@ -208,7 +232,7 @@ function MealCard({ meal, date, units, mealLog }: { meal: Meal; date: string; un
 
 function EntryRow({ entry, units, onPress }: { entry: LogEntry; units: Units; onPress: () => void }) {
   const amount = formatAmount({ ...entry, serving: entry.food.serving }, units);
-  const kcal = formatKcal(entry.nutrients.kcal);
+  const kcal = formatKcal(entry.nutrients.calories);
 
   return (
     <Pressable
@@ -261,6 +285,7 @@ const styles = StyleSheet.create({
   },
   nutrientsCard: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
@@ -307,27 +332,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginHorizontal: 20,
     marginBottom: 10,
-  },
-  loading: {
-    marginBottom: 12,
-  },
-  failed: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    marginHorizontal: 20,
-    marginBottom: 12,
-  },
-  failedText: {
-    flex: 1,
-    fontSize: 15,
-    color: colors.rose,
-  },
-  tryAgain: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: colors.accent,
   },
   mealCard: {
     marginHorizontal: 16,

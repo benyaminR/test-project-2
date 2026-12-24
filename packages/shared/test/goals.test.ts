@@ -7,7 +7,7 @@ const tester: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -40,19 +40,19 @@ describe("calculateGoals", () => {
   });
 
   it("takes 500 kcal off to lose and adds 300 kcal to gain", () => {
-    expect(calculateTargetValues({ ...tester, goal: "lose" }).calories).toBe(1546);
-    expect(calculateTargetValues({ ...tester, goal: "gain" }).calories).toBe(2346);
+    expect(calculateTargetValues({ ...tester, weightGoal: "lose" }).calories).toBe(1546);
+    expect(calculateTargetValues({ ...tester, weightGoal: "gain" }).calories).toBe(2346);
   });
 
   it("never goes below 1200 kcal for a woman", () => {
     // BMR 10 × 45 + 6.25 × 150 − 5 × 80 − 161 = 826.5; × 1.2 − 500 = 491.8.
-    const small: Profile = { ...tester, age: 80, heightCm: 150, weightKg: 45, activityLevel: "sedentary", goal: "lose" };
+    const small: Profile = { ...tester, age: 80, heightCm: 150, weightKg: 45, activityLevel: "sedentary", weightGoal: "lose" };
     expect(calculateTargetValues(small).calories).toBe(1200);
   });
 
   it("never goes below 1500 kcal for a man", () => {
     // BMR 10 × 50 + 6.25 × 155 − 5 × 80 + 5 = 1073.75; × 1.2 − 500 = 788.5.
-    const small: Profile = { ...tester, sex: "male", age: 80, heightCm: 155, weightKg: 50, activityLevel: "sedentary", goal: "lose" };
+    const small: Profile = { ...tester, sex: "male", age: 80, heightCm: 155, weightKg: 50, activityLevel: "sedentary", weightGoal: "lose" };
     expect(calculateTargetValues(small).calories).toBe(1500);
   });
 

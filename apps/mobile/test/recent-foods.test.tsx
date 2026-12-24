@@ -1,8 +1,8 @@
 import { userEvent } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { act, renderRouter, screen, within } from "expo-router/testing-library";
-import type { Food, LogEntry, Profile } from "@plate/shared";
-import { fakeLogBackend, noNutrients } from "./support/fake-log-backend";
+import type { Food, Profile } from "@plate/shared";
+import { type StartEntry, fakeLogBackend, noNutrients } from "./support/fake-log-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -13,7 +13,7 @@ const testerProfile: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -22,7 +22,7 @@ const chickenBreast: Food = {
   fdcId: 171477,
   name: "Chicken breast",
   brand: null,
-  nutrientsPerGram: { ...noNutrients, kcal: 1.6, protein: 0.31, fat: 0.036 },
+  nutrientsPerGram: { ...noNutrients, calories: 1.6, protein: 0.31, fat: 0.036 },
   serving: null,
 };
 
@@ -31,7 +31,7 @@ const oats: Food = {
   fdcId: 173904,
   name: "Oats",
   brand: "Quaker",
-  nutrientsPerGram: { ...noNutrients, kcal: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
+  nutrientsPerGram: { ...noNutrients, calories: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
   serving: { label: "½ cup", grams: 40 },
 };
 
@@ -40,7 +40,7 @@ const now = new Date(2026, 11, 23, 9, 30);
 const today = "2026-12-23";
 const yesterday = "2026-12-22";
 
-function createEntry(food: Food, grams: number, date = yesterday): Omit<LogEntry, "id" | "nutrients"> {
+function createEntry(food: Food, grams: number, date = yesterday): StartEntry {
   return { date, meal: "breakfast", food, unit: "grams", quantity: grams, grams };
 }
 
@@ -110,7 +110,7 @@ describe("Recent foods in Add food", () => {
       fdcId: index + 1,
       name: `Food ${index + 1}`,
       brand: null,
-      nutrientsPerGram: { ...noNutrients, kcal: 1 },
+      nutrientsPerGram: { ...noNutrients, calories: 1 },
       serving: null,
     }));
     fakeLogBackend({ profile: testerProfile, entries: foods.map((food) => createEntry(food, 100)) });
@@ -131,6 +131,23 @@ describe("Recent foods in Add food", () => {
     await screen.findByRole("button", { name: /^Chicken breast/ });
     expect(screen.queryByText("Recent")).toBeNull();
     expect(queryRecentFoodButtons()).toHaveLength(0);
+  });
+
+  it("keeps Recent under the message when food search is down, and still adds a recent food in one tap", async () => {
+    const backend = fakeLogBackend({ profile: testerProfile, entries: [createEntry(chickenBreast, 150)], isSearchDown: true });
+    const user = await openAddFood("Lunch");
+    await screen.findByRole("button", { name: /^Add Chicken breast/ });
+
+    await user.type(screen.getByLabelText("Search foods"), "oats");
+
+    expect(await screen.findByText("Food search isn't available right now. Try again.")).toBeVisible();
+    expect(screen.getByText("Recent")).toBeVisible();
+    await user.press(screen.getByRole("button", { name: "Add Chicken breast, 150 g, 240 kcal again" }));
+
+    expect(await within(await screen.findByLabelText("Lunch meal")).findByText("240 kcal")).toBeVisible();
+    expect(backend.requests.filter(({ method }) => method === "POST")).toMatchObject([
+      { path: "/log/entries", body: { date: today, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150 } },
+    ]);
   });
 
   it("adds a recent food in one tap with its last amount to the meal Add food was opened for, and goes back to Today", async () => {

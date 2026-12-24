@@ -2,7 +2,8 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Text } from "react-native";
 import { minimumPasswordLength } from "@plate/shared";
-import { ApiError, signUp } from "../src/api";
+import { ApiError } from "../src/api";
+import { signUp } from "../src/backend";
 import { AuthButton, AuthField, AuthScreen, AuthSwitch, FieldCard, FieldMessage, authStyles } from "../src/auth-form";
 import { useSession } from "../src/session";
 

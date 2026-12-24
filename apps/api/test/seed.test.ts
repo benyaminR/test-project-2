@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
+import { convertCmToFeetInches, convertKgToLb } from "@plate/shared";
 import { buildApp } from "../src/app";
 import { openDatabase } from "../src/database";
 import { seedTestData } from "../src/seed";
@@ -42,7 +43,7 @@ describe("seedTestData", () => {
       heightCm: 165,
       weightKg: 60,
       activityLevel: "moderate",
-      goal: "keep",
+      weightGoal: "keep",
       units: "metric",
     });
     expect(goals.json()).toMatchObject({
@@ -51,6 +52,33 @@ describe("seedTestData", () => {
       carbs: { value: 276, isOverridden: false },
       fat: { value: 57, isOverridden: false },
     });
+  });
+
+  it("moves the main test account's goals to 2201 kcal and 126 g protein when its weight goes to 70 kg", async () => {
+    const tokens = await seedTestData(app, today);
+    const headers = { authorization: `Bearer ${tokens.get("tester@example.com")}` };
+    const profile = (await app.inject({ method: "GET", url: "/profile", headers })).json();
+
+    await app.inject({ method: "PUT", url: "/profile", headers, payload: { ...profile, weightKg: 70 } });
+    const goals = await app.inject({ method: "GET", url: "/goals", headers });
+
+    expect(goals.json()).toMatchObject({
+      calories: { value: 2201, isOverridden: false },
+      protein: { value: 126, isOverridden: false },
+    });
+  });
+
+  it("keeps the main test account's height and weight when it switches to imperial: 5 ft 5 in and 132 lb", async () => {
+    const tokens = await seedTestData(app, today);
+    const headers = { authorization: `Bearer ${tokens.get("tester@example.com")}` };
+    const profile = (await app.inject({ method: "GET", url: "/profile", headers })).json();
+
+    await app.inject({ method: "PUT", url: "/profile", headers, payload: { ...profile, units: "imperial" } });
+    const imperial = (await app.inject({ method: "GET", url: "/profile", headers })).json();
+
+    expect(imperial).toMatchObject({ heightCm: 165, weightKg: 60, units: "imperial" });
+    expect(convertCmToFeetInches(imperial.heightCm)).toEqual({ feet: 5, inches: 5 });
+    expect(Math.round(convertKgToLb(imperial.weightKg))).toBe(132);
   });
 
   it("gives the spare account a profile", async () => {
@@ -70,12 +98,12 @@ describe("seedTestData", () => {
 
     const [breakfast, lunch, dinner, snacks] = log.meals;
     expect(breakfast.entries).toHaveLength(1);
-    expect(breakfast.entries[0]).toMatchObject({ food: { name: "Oats" }, grams: 80, nutrients: { kcal: 304 } });
+    expect(breakfast.entries[0]).toMatchObject({ food: { name: "Oats" }, grams: 80, nutrients: { calories: 304 } });
     expect(lunch.entries).toHaveLength(1);
-    expect(lunch.entries[0]).toMatchObject({ food: { name: "Chicken breast" }, grams: 150, nutrients: { kcal: 240 } });
+    expect(lunch.entries[0]).toMatchObject({ food: { name: "Chicken breast" }, grams: 150, nutrients: { calories: 240 } });
     expect(dinner.entries).toHaveLength(0);
     expect(snacks.entries).toHaveLength(0);
-    expect(log.totals.kcal).toBeCloseTo(544);
+    expect(log.totals.calories).toBeCloseTo(544);
   });
 
   it.each(["2026-12-22", "2026-12-21", "2026-12-20", "2026-12-19", "2026-12-18", "2026-12-17"])(
@@ -88,7 +116,7 @@ describe("seedTestData", () => {
 
       const entryCount = log.meals.reduce((count: number, meal: { entries: unknown[] }) => count + meal.entries.length, 0);
       expect(entryCount).toBeGreaterThanOrEqual(2);
-      expect(log.totals.kcal).toBeGreaterThan(0);
+      expect(log.totals.calories).toBeGreaterThan(0);
     },
   );
 
@@ -100,7 +128,7 @@ describe("seedTestData", () => {
     const before = (await app.inject({ method: "GET", url: "/log?date=2026-12-16", headers: tester })).json();
     const spareToday = (await app.inject({ method: "GET", url: `/log?date=${today}`, headers: spare })).json();
 
-    expect(before.totals.kcal).toBe(0);
-    expect(spareToday.totals.kcal).toBe(0);
+    expect(before.totals.calories).toBe(0);
+    expect(spareToday.totals.calories).toBe(0);
   });
 });

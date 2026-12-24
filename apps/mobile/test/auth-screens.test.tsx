@@ -22,7 +22,7 @@ const testerProfile: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -85,6 +85,7 @@ describe("signing up", () => {
     await user.press(screen.getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByText(/This email is already used/)).toBeVisible();
+    expect(screen.getByTestId("warning-icon")).toBeVisible();
     expect(screen.getByRole("header", { name: "Create account" })).toBeVisible();
     expect(secureStoreItems.has("session")).toBe(false);
   });
@@ -99,6 +100,7 @@ describe("signing up", () => {
     await user.press(screen.getByRole("button", { name: "Create account" }));
 
     expect(await screen.findByText("Password needs at least 8 characters")).toBeVisible();
+    expect(screen.getByTestId("warning-icon")).toBeVisible();
     expect(requests).toEqual([]);
     expect(secureStoreItems.has("session")).toBe(false);
   });
@@ -142,6 +144,7 @@ describe("logging in", () => {
     await user.press(screen.getByRole("button", { name: "Log in" }));
 
     expect(await screen.findByText("Wrong email or password")).toBeVisible();
+    expect(screen.getByTestId("warning-icon")).toBeVisible();
     expect(screen.getByRole("button", { name: "Log in" })).toBeVisible();
     expect(secureStoreItems.has("session")).toBe(false);
   });
@@ -155,6 +158,7 @@ describe("logging in", () => {
     await user.press(screen.getByRole("button", { name: "Log in" }));
 
     expect(await screen.findByText("Something went wrong. Try again.")).toBeVisible();
+    expect(screen.getByTestId("warning-icon")).toBeVisible();
     expect(screen.queryByText("Wrong email or password")).toBeNull();
   });
 });
@@ -220,7 +224,7 @@ describe("logging out", () => {
 
   it("drops the token and shows Log in when the backend answers 401", async () => {
     keepSession("unknown-token", "tester@example.com");
-    fakeSetUpBackend(() => ({ status: 401, body: { error: "unauthorized" } }));
+    fakeSetUpBackend(() => ({ status: 401, body: { error: "not_logged_in" } }));
 
     await logOutFromSettings();
 

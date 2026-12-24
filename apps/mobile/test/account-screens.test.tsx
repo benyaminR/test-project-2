@@ -17,7 +17,7 @@ const testerProfile: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -82,6 +82,19 @@ describe("changing the password", () => {
         body: { currentPassword: "testpass123", newPassword: "newpass456" },
       }),
     ]);
+    expect(secureStoreItems.get("session")).toContain("kept-token");
+  });
+
+  it("confirms the change with \"Password changed\" on Settings, still logged in", async () => {
+    fakeSetUpBackend(() => ({ status: 204 }));
+    const user = await openChangePassword();
+    expect(screen.queryByText("Password changed")).toBeNull();
+
+    await fillIn(user, "testpass123", "newpass456", "newpass456");
+
+    expect(await screen.findByRole("header", { name: "Settings" })).toBeVisible();
+    expect(await screen.findByText("Password changed")).toBeVisible();
+    expect(screen.queryByRole("header", { name: "Change password" })).toBeNull();
     expect(secureStoreItems.get("session")).toContain("kept-token");
   });
 

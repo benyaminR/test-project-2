@@ -23,7 +23,7 @@ export const profileSchema = z.object({
   heightCm: z.number().min(50).max(275),
   weightKg: z.number().min(20).max(400),
   activityLevel: activityLevelSchema,
-  goal: weightGoalSchema,
+  weightGoal: weightGoalSchema,
   units: unitsSchema,
 });
 

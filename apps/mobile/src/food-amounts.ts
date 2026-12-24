@@ -1,4 +1,5 @@
 import { type EntryUnit, type Food, type Nutrients, type Serving, type Units, convertGramsToOunces, scaleNutrients } from "@plate/shared";
+import { formatWholeNumber } from "./measurements";
 
 const hundredGrams = 100;
 
@@ -11,8 +12,9 @@ export function scaleNutrientsToBasis(food: Food): Nutrients {
   return scaleNutrients(food.nutrientsPerGram, getNutritionBasis(food).grams);
 }
 
+// Every calorie number the app shows, whole with thousands separators: 1,046.
 export function formatKcal(kcal: number): string {
-  return String(Math.round(kcal));
+  return formatWholeNumber(kcal);
 }
 
 // Grams to one decimal, without a trailing ".0": 28.8, 0.4, 18.

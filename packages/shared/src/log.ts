@@ -48,6 +48,8 @@ export const logEntrySchema = z.object({
   quantity: z.number().positive(),
   grams: z.number().positive(),
   nutrients: nutrientsSchema,
+  // When the entry was first logged, as an ISO 8601 timestamp.
+  loggedAt: z.iso.datetime(),
 });
 
 export type LogEntry = z.infer<typeof logEntrySchema>;

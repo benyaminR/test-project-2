@@ -20,7 +20,7 @@ const errorMessages: Record<ChangePasswordError, string> = {
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
-  const { requestWithSession } = useSession();
+  const { backend } = useSession();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -34,8 +34,9 @@ export default function ChangePasswordScreen() {
     setError(null);
     try {
       const body: ChangePasswordRequest = { currentPassword, newPassword };
-      await requestWithSession("/me/password", { method: "PUT", body });
-      router.back();
+      await backend.changePassword(body);
+      // Back to Settings, which confirms the change; this session stays logged in.
+      router.navigate({ pathname: "/settings", params: { notice: "passwordChanged" } });
     } catch (caught) {
       setError(caught instanceof ApiError && caught.code === "wrong_password" ? "wrong_current" : "failed");
       setIsBusy(false);

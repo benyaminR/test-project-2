@@ -1,12 +1,14 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
-import { type ComponentProps, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { type ComponentProps, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Profile, Units } from "@plate/shared";
 import { DeleteAccountDialog } from "../../src/delete-account-dialog";
 import { Segmented } from "../../src/form-ui";
+import { formatKcal } from "../../src/food-amounts";
 import { useGoals } from "../../src/goals";
-import { formatBodyWeight, formatWholeNumber } from "../../src/measurements";
+import { LoadFailed } from "../../src/load";
+import { formatBodyWeight } from "../../src/measurements";
 import { useProfile } from "../../src/profile";
 import { sexChoices, unitsChoices } from "../../src/profile-choices";
 import { useSession } from "../../src/session";
@@ -15,13 +17,13 @@ import { cardShadow, colors } from "../../src/theme";
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { session, endSession, requestWithSession } = useSession();
+  const { session, endSession, backend } = useSession();
   const [isDeleting, setIsDeleting] = useState(false);
   const email = session?.email ?? "";
   const { profileLoad, saveProfile } = useProfile();
   const profile = profileLoad.status === "loaded" ? profileLoad.profile : null;
   // Read again each time Settings shows, so a change made in Profile or Daily goals is seen here.
-  const goals = useGoals();
+  const { load: goalsLoad, reload: reloadGoals } = useGoals();
 
   async function changeUnits(units: Units) {
     if (profile === null || profile.units === units) return;
@@ -34,7 +36,7 @@ export default function SettingsScreen() {
 
   async function logOut() {
     try {
-      await requestWithSession("/auth/logout", { method: "POST" });
+      await backend.logOut();
     } catch {
       // Logging out never fails for the user: the token is dropped on this phone either way.
     }
@@ -47,6 +49,7 @@ export default function SettingsScreen() {
   }
 
   return (
+    <>
     <TabScreen title="Settings">
       <View style={[styles.card, styles.account]}>
         <View style={styles.avatar}>
@@ -65,7 +68,7 @@ export default function SettingsScreen() {
         <SettingsLink
           icon="locate-outline"
           label="Daily goals"
-          value={goals === null ? "" : `${formatWholeNumber(goals.calories.value)} kcal`}
+          value={goalsLoad.status === "loaded" ? `${formatKcal(goalsLoad.data.calories.value)} kcal` : ""}
           onPress={() => router.push("/daily-goals")}
         />
         <View style={styles.divider} />
@@ -77,6 +80,7 @@ export default function SettingsScreen() {
           <Segmented options={unitsChoices} value={profile?.units ?? null} onChange={changeUnits} style={styles.unitsSwitch} />
         </View>
       </View>
+      {goalsLoad.status === "failed" && <LoadFailed message={"Your daily goals couldn't be loaded."} onTryAgain={reloadGoals} />}
 
       <Text style={styles.sectionLabel}>Security</Text>
       <View style={[styles.card, styles.flush]}>
@@ -108,6 +112,34 @@ export default function SettingsScreen() {
 
       <Text style={styles.footnote}>Plate 1.0 · Food data from USDA FoodData Central</Text>
     </TabScreen>
+    <PasswordChangedToast />
+    </>
+  );
+}
+
+// How long the "Password changed" toast stays up.
+const toastMs = 2500;
+
+// Confirms a password change, for a moment, once Change password comes back here.
+function PasswordChangedToast() {
+  const router = useRouter();
+  const { notice } = useLocalSearchParams<{ notice?: string }>();
+  const isShown = notice === "passwordChanged";
+
+  useEffect(() => {
+    if (!isShown) return;
+    const timer = setTimeout(() => router.setParams({ notice: undefined }), toastMs);
+    return () => clearTimeout(timer);
+  }, [isShown, router]);
+
+  if (!isShown) return null;
+  return (
+    <View style={styles.toast} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <View style={styles.toastIcon}>
+        <Ionicons name="checkmark" size={14} color={colors.card} />
+      </View>
+      <Text style={styles.toastText}>Password changed</Text>
+    </View>
   );
 }
 
@@ -248,5 +280,35 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: 6,
     marginHorizontal: 20,
+  },
+  toast: {
+    position: "absolute",
+    bottom: 24,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 11,
+    paddingLeft: 12,
+    paddingRight: 18,
+    borderRadius: 24,
+    backgroundColor: colors.toast,
+    shadowColor: "#000000",
+    shadowOpacity: 0.25,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 10 },
+  },
+  toastIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.teal,
+  },
+  toastText: {
+    fontSize: 15,
+    fontWeight: "500",
+    color: colors.card,
   },
 });

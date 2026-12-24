@@ -2,11 +2,11 @@ import { z } from "zod";
 
 const amountSchema = z.number().nonnegative();
 
-// A food's nutrients for some weight: kcal; grams of protein, carbs, fat, fiber, sugar and saturated
+// A food's nutrients for some weight: calories in kcal; grams of protein, carbs, fat, fiber, sugar and saturated
 // fat; mg of sodium, potassium, calcium, iron, magnesium, zinc, vitamin C and vitamin E; µg of
 // vitamin A (RAE), vitamin D, vitamin K, vitamin B12 and folate (DFE).
 export const nutrientsSchema = z.object({
-  kcal: amountSchema,
+  calories: amountSchema,
   protein: amountSchema,
   carbs: amountSchema,
   fat: amountSchema,

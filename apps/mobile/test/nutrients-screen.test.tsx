@@ -1,8 +1,8 @@
 import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen, within } from "expo-router/testing-library";
-import { type Food, type LogEntry, type Profile } from "@plate/shared";
+import { type Food, type Profile } from "@plate/shared";
 import { colors } from "../src/theme";
-import { fakeLogBackend, noNutrients } from "./support/fake-log-backend";
+import { type StartEntry, fakeLogBackend, noNutrients } from "./support/fake-log-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -14,7 +14,7 @@ const testerProfile: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -26,7 +26,7 @@ const trailMix: Food = {
   brand: null,
   nutrientsPerGram: {
     ...noNutrients,
-    kcal: 4.6,
+    calories: 4.6,
     sodium: 25.6,
     sugar: 0.38,
     saturatedFat: 0.14,
@@ -41,7 +41,7 @@ const trailMix: Food = {
 const now = new Date(2026, 11, 23, 9, 30);
 const today = "2026-12-23";
 
-function createTrailMixForSnacks(grams: number): Omit<LogEntry, "id" | "nutrients"> {
+function createTrailMixForSnacks(grams: number): StartEntry {
   return { date: today, meal: "snacks", food: trailMix, unit: "grams", quantity: grams, grams };
 }
 
@@ -129,7 +129,7 @@ describe("Nutrients", () => {
     expect(within(await findNutrientCard("Sugar")).getByText("76%")).toBeVisible();
     expect(within(await findNutrientCard("Calcium")).getByText("0 / 1,000 mg")).toBeVisible();
     expect(within(await findNutrientCard("Calcium")).getByText("0%")).toBeVisible();
-    expect(within(await findNutrientCard("Folate")).getByText("0 / 400 µg")).toBeVisible();
+    expect(within(await findNutrientCard("Folate")).getByText("0 / 400 µg DFE")).toBeVisible();
   });
 
   it("measures saturated fat against 10% of the calorie target", async () => {
@@ -208,12 +208,25 @@ describe("Nutrients", () => {
     expect(screen.queryByText("Your daily goals couldn't be loaded.")).toBeNull();
   });
 
-  it("says some foods don't list every nutrient", async () => {
+  it("says a nutrient USDA doesn't list for a food counts as 0, in the design's words", async () => {
     fakeLogBackend({ profile: testerProfile });
 
     await openNutrients();
 
-    expect(await screen.findByText("Some foods don't list every nutrient.")).toBeVisible();
+    expect(await screen.findByText("Nutrients USDA doesn't list for a food count as 0.")).toBeVisible();
+  });
+
+  it("keeps the last card of an odd-sized group half width, as in the design", async () => {
+    fakeLogBackend({ profile: testerProfile });
+
+    await openNutrients();
+
+    // Limits has 3 cards and Vitamins & minerals 13: Saturated fat and Folate are each alone on their row.
+    for (const name of ["Saturated fat", "Folate"]) {
+      const row = (await findNutrientCard(name)).parent;
+      expect(row?.children).toHaveLength(2);
+      expect(row?.children[1]).not.toHaveProp("accessibilityLabel");
+    }
   });
 
   it("goes back to Today", async () => {

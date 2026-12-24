@@ -31,6 +31,7 @@ interface LogEntryRow {
   grams: number;
   unit: EntryUnit;
   quantity: number;
+  logged_at: string;
 }
 
 // How many different foods `GET /recent-foods` gives.
@@ -52,14 +53,15 @@ function parseLogEntryRow(row: LogEntryRow): LogEntry {
     quantity: row.quantity,
     grams: row.grams,
     nutrients: scaleNutrients(nutrientsPerGram, row.grams),
+    loggedAt: row.logged_at,
   };
 }
 
 // The day's log of the logged-in user. Every query is scoped to `request.userId`, so another
 // user's entries are never found.
-export function registerLog(app: FastifyInstance, database: AppDatabase): void {
+export function registerLog(app: FastifyInstance, database: AppDatabase, now: () => Date): void {
   const entryColumns =
-    "id, date, meal, fdc_id, name, brand, nutrients_per_gram, serving_label, serving_grams, grams, unit, quantity";
+    "id, date, meal, fdc_id, name, brand, nutrients_per_gram, serving_label, serving_grams, grams, unit, quantity, logged_at";
   const findDayEntries = database.prepare<[number, string], LogEntryRow>(
     `SELECT ${entryColumns} FROM log_entries WHERE user_id = ? AND date = ? ORDER BY id`,
   );
@@ -67,12 +69,12 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
     `SELECT ${entryColumns} FROM log_entries WHERE id = ? AND user_id = ?`,
   );
   const insertEntry = database.prepare<
-    [number, string, string, number, string, string | null, string, string | null, number | null, number, string, number],
+    [number, string, string, number, string, string | null, string, string | null, number | null, number, string, number, string],
     unknown
   >(
     `INSERT INTO log_entries
-       (user_id, date, meal, fdc_id, name, brand, nutrients_per_gram, serving_label, serving_grams, grams, unit, quantity)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (user_id, date, meal, fdc_id, name, brand, nutrients_per_gram, serving_label, serving_grams, grams, unit, quantity, logged_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const updateEntry = database.prepare<[string, number, string, number, number, number], unknown>(
     "UPDATE log_entries SET meal = ?, grams = ?, unit = ?, quantity = ? WHERE id = ? AND user_id = ?",
@@ -128,6 +130,7 @@ export function registerLog(app: FastifyInstance, database: AppDatabase): void {
       grams,
       unit,
       quantity,
+      now().toISOString(),
     );
     const entry = findEntry.get(Number(lastInsertRowid), request.userId);
     if (entry === undefined) throw new Error("The entry just added was not found");

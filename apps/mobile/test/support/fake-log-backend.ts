@@ -16,7 +16,7 @@ import {
 import { type FakeRequest, fakeBackend } from "./fake-backend";
 
 export const noNutrients: Nutrients = {
-  kcal: 0,
+  calories: 0,
   protein: 0,
   carbs: 0,
   fat: 0,
@@ -40,6 +40,9 @@ export const noNutrients: Nutrients = {
 
 type Answer = { status: number; body?: unknown };
 
+// An entry the fake backend starts with or is sent; logged now unless it says when.
+export type StartEntry = Omit<LogEntry, "id" | "nutrients" | "loggedAt"> & { loggedAt?: string };
+
 // What `GET /log?date=` answers for a day with nothing logged.
 export function createEmptyDayLog(date: string | null) {
   return { date, meals: mealSchema.options.map((meal) => ({ meal, entries: [], totals: noNutrients })), totals: noNutrients };
@@ -52,19 +55,27 @@ export function fakeLogBackend({
   entries: startEntries = [],
   foods = [],
   goalsFailures = 0,
+  isSearchDown = false,
 }: {
   profile: Profile;
-  entries?: Omit<LogEntry, "id" | "nutrients">[];
+  entries?: StartEntry[];
   foods?: Food[];
   // How many reads of the goals fail before they answer.
   goalsFailures?: number;
+  // When true, USDA search answers 502 as when the backend can't reach USDA.
+  isSearchDown?: boolean;
 }) {
   let nextId = 1;
   let goalsFailuresLeft = goalsFailures;
   const entries: LogEntry[] = [];
 
-  function addEntry(entry: Omit<LogEntry, "id" | "nutrients">): LogEntry {
-    const added = { ...entry, id: nextId++, nutrients: scaleNutrients(entry.food.nutrientsPerGram, entry.grams) };
+  function addEntry(entry: StartEntry): LogEntry {
+    const added = {
+      loggedAt: new Date().toISOString(),
+      ...entry,
+      id: nextId++,
+      nutrients: scaleNutrients(entry.food.nutrientsPerGram, entry.grams),
+    };
     entries.push(added);
     return added;
   }
@@ -80,6 +91,7 @@ export function fakeLogBackend({
       return { status: 500 };
     }
     if (route === "GET /goals") return { status: 200, body: calculateGoals(profile, noGoalOverrides) };
+    if (route === "GET /foods/search" && isSearchDown) return { status: 502, body: { error: "usda_unavailable" } };
     if (route === "GET /foods/search") return { status: 200, body: { foods } };
     if (request.method === "GET" && url.pathname.startsWith("/foods/")) {
       const food = foods.find(({ fdcId }) => `/foods/${fdcId}` === url.pathname);
@@ -105,10 +117,10 @@ export function fakeLogBackend({
       const to = url.searchParams.get("to") ?? "";
       const days = [];
       for (let date = from; date <= to; date = addDays(date, 1)) {
-        const { kcal, protein, carbs, fat } = sumNutrients(
+        const { calories, protein, carbs, fat } = sumNutrients(
           entries.filter((entry) => entry.date === date).map((entry) => entry.nutrients),
         );
-        days.push({ date, kcal, protein, carbs, fat });
+        days.push({ date, calories, protein, carbs, fat });
       }
       return { status: 200, body: { days } };
     }

@@ -11,7 +11,7 @@ const testerProfile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -82,6 +82,21 @@ describe("profile and goals routes", () => {
       expect(response.json()).toEqual(testerProfile);
     });
 
+    it("stores the weight goal in its own weight_goal column, and refuses the old goal field", async () => {
+      await app.close();
+      const database = openDatabase(":memory:");
+      app = buildApp({ database, usdaClient: fakeUsdaClient() });
+      headers = await signUp("tester@example.com");
+
+      await putProfile({ ...testerProfile, weightGoal: "gain" });
+      // `weightGoal: undefined` leaves the field out of the JSON sent.
+      const oldShape = await putProfile({ ...testerProfile, weightGoal: undefined, goal: "gain" });
+
+      const row = database.prepare<[], { weight_goal: string }>("SELECT weight_goal FROM profiles").get();
+      expect(row?.weight_goal).toBe("gain");
+      expect(oldShape.statusCode).toBe(400);
+    });
+
     it("replaces the profile on a second save", async () => {
       await putProfile(testerProfile);
       await putProfile({ ...testerProfile, weightKg: 63.5, units: "imperial" });
@@ -125,7 +140,7 @@ describe("profile and goals routes", () => {
     });
 
     it("keeps the calorie floor", async () => {
-      await putProfile({ ...testerProfile, age: 80, heightCm: 150, weightKg: 45, activityLevel: "sedentary", goal: "lose" });
+      await putProfile({ ...testerProfile, age: 80, heightCm: 150, weightKg: 45, activityLevel: "sedentary", weightGoal: "lose" });
 
       expect((await getGoals()).json().calories.value).toBe(1200);
     });
@@ -176,7 +191,7 @@ describe("profile and goals routes", () => {
       const response = await putGoals({ ...noGoalOverrides, calories: "lots" });
 
       expect(response.statusCode).toBe(400);
-      expect(response.json()).toEqual({ error: "invalid_goals" });
+      expect(response.json()).toEqual({ error: "invalid_goal_overrides" });
     });
 
     it("answers 404 while there is no profile", async () => {

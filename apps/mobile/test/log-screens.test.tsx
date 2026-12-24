@@ -1,7 +1,7 @@
 import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen, within } from "expo-router/testing-library";
-import { type Food, type LogEntry, type Profile } from "@plate/shared";
-import { fakeLogBackend, noNutrients } from "./support/fake-log-backend";
+import { type Food, type Profile } from "@plate/shared";
+import { type StartEntry, fakeLogBackend, noNutrients } from "./support/fake-log-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -12,7 +12,7 @@ const testerProfile: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -21,7 +21,7 @@ const chickenBreast: Food = {
   fdcId: 171477,
   name: "Chicken breast",
   brand: null,
-  nutrientsPerGram: { ...noNutrients, kcal: 1.6, protein: 0.31, fat: 0.036 },
+  nutrientsPerGram: { ...noNutrients, calories: 1.6, protein: 0.31, fat: 0.036 },
   serving: null,
 };
 
@@ -30,7 +30,7 @@ const oats: Food = {
   fdcId: 173904,
   name: "Oats",
   brand: "Quaker",
-  nutrientsPerGram: { ...noNutrients, kcal: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
+  nutrientsPerGram: { ...noNutrients, calories: 3.8, protein: 0.13, carbs: 0.68, fat: 0.065 },
   serving: { label: "½ cup", grams: 40 },
 };
 
@@ -38,17 +38,17 @@ const oats: Food = {
 const now = new Date(2026, 11, 23, 9, 30);
 const today = "2026-12-23";
 
-function createOatsForBreakfast(): Omit<LogEntry, "id" | "nutrients"> {
+function createOatsForBreakfast(): StartEntry {
   return { date: today, meal: "breakfast", food: oats, unit: "grams", quantity: 80, grams: 80 };
 }
 
-function createChickenForLunch(): Omit<LogEntry, "id" | "nutrients"> {
+function createChickenForLunch(): StartEntry {
   return { date: today, meal: "lunch", food: chickenBreast, unit: "grams", quantity: 150, grams: 150 };
 }
 
 // 1 kcal per gram, so the grams eaten are the kcal eaten.
-function createRiceForDinner(grams: number): Omit<LogEntry, "id" | "nutrients"> {
-  const rice: Food = { fdcId: 169704, name: "Rice", brand: null, nutrientsPerGram: { ...noNutrients, kcal: 1 }, serving: null };
+function createRiceForDinner(grams: number): StartEntry {
+  const rice: Food = { fdcId: 169704, name: "Rice", brand: null, nutrientsPerGram: { ...noNutrients, calories: 1 }, serving: null };
   return { date: today, meal: "dinner", food: rice, unit: "grams", quantity: grams, grams };
 }
 
@@ -188,6 +188,88 @@ describe("the Today dashboard", () => {
     expect(within(screen.getByLabelText("Fat")).getByText("19%")).toBeVisible();
   });
 
+  it("shows each macro as a ring with the share eaten inside", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast(), createChickenForLunch()] });
+
+    await openToday();
+
+    const proteinRing = within(await screen.findByLabelText("Protein")).getByRole("progressbar");
+    expect(proteinRing).toHaveAccessibilityValue({ min: 0, max: 100, now: 53 });
+    expect(within(proteinRing).getByText("53%")).toBeVisible();
+    const carbsRing = within(screen.getByLabelText("Carbs")).getByRole("progressbar");
+    expect(within(carbsRing).getByText("20%")).toBeVisible();
+  });
+
+  it("writes calories with a thousands separator: the meal subtotal and the Add button", async () => {
+    const rice: Food = { fdcId: 169704, name: "Rice", brand: null, nutrientsPerGram: { ...noNutrients, calories: 1 }, serving: null };
+    fakeLogBackend({ profile: testerProfile, entries: [createRiceForDinner(1046)], foods: [rice] });
+    const user = await openToday();
+
+    expect(await within(getMealCard("Dinner")).findByText("1,046 kcal")).toBeVisible();
+    await openFood(user, "Lunch", rice);
+    await typeAmount(user, "1046");
+
+    expect(screen.getByLabelText("Calories")).toHaveTextContent("1,046");
+    expect(screen.getByRole("button", { name: "Add to Lunch · 1,046 kcal" })).toBeVisible();
+  });
+
+  it("says when the daily goals can't be loaded, and shows the dashboard after Try again", async () => {
+    fakeLogBackend({ profile: testerProfile, entries: [createOatsForBreakfast()], goalsFailures: 1 });
+    const user = userEvent.setup();
+    await renderRouter("./app", { initialUrl: "/" });
+
+    expect(await screen.findByText("Your daily goals couldn't be loaded.")).toBeVisible();
+    expect(screen.queryByLabelText("Calories left")).toBeNull();
+    await user.press(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await within(await screen.findByLabelText("Calories left")).findByText("1,742")).toBeVisible();
+    expect(screen.queryByText("Your daily goals couldn't be loaded.")).toBeNull();
+  });
+
+  it("shows up to three nutrient chips: limits over 100% first, then the nutrients furthest below their daily value", async () => {
+    // 100 g: sugar 60 g (120%), sodium 2,530 mg (110%), vitamin D 4.2 µg (28%), fiber 18 g (72%),
+    // and every other nutrient over its daily value.
+    const cereal: Food = {
+      fdcId: 1,
+      name: "Cereal",
+      brand: null,
+      nutrientsPerGram: {
+        ...noNutrients,
+        calories: 4,
+        sugar: 0.6,
+        sodium: 25.3,
+        vitaminD: 0.042,
+        fiber: 0.18,
+        potassium: 30,
+        calcium: 12,
+        iron: 0.2,
+        magnesium: 4,
+        zinc: 0.1,
+        vitaminA: 8,
+        vitaminC: 1,
+        vitaminE: 0.2,
+        vitaminK: 1,
+        vitaminB12: 0.03,
+        folate: 5,
+      },
+      serving: null,
+    };
+    fakeLogBackend({
+      profile: testerProfile,
+      entries: [{ date: today, meal: "breakfast", food: cereal, unit: "grams", quantity: 100, grams: 100 }],
+    });
+
+    await openToday();
+
+    const nutrients = screen.getByRole("button", { name: "Nutrients" });
+    await within(nutrients).findByLabelText("Sugar 120%");
+    expect(
+      within(nutrients)
+        .getAllByLabelText(/%$/)
+        .map((chip) => chip.props.accessibilityLabel),
+    ).toEqual(["Sugar 120%", "Sodium 110%", "Vit D 28%"]);
+  });
+
   it("shows 0 kcal left at the goal", async () => {
     fakeLogBackend({ profile: testerProfile, entries: [createRiceForDinner(2046)] });
 
@@ -297,6 +379,62 @@ describe("adding a food", () => {
     expect(screen.getByText("Per 250 g")).toBeVisible();
   });
 
+  it("shows the weight next to the kcal, and the amount's nutrition in one line under Macros", async () => {
+    // 170 g of a food with 53 kcal, 10.6 g protein, 2.9 g carbs and 0.2 g fat per 100 g.
+    const yogurt: Food = {
+      fdcId: 170903,
+      name: "Greek yogurt",
+      brand: "Fage",
+      nutrientsPerGram: { ...noNutrients, calories: 0.53, protein: 0.106, carbs: 0.029, fat: 0.002 },
+      serving: { label: "1 cup", grams: 170 },
+    };
+    fakeLogBackend({ profile: testerProfile, foods: [yogurt] });
+    const user = await openToday();
+    await openFood(user, "Breakfast", yogurt);
+
+    expect(screen.getByText("kcal · 170 g")).toBeVisible();
+    expect(screen.getByText("Per 170 g: 90 kcal · protein 18 g · carbs 5 g · fat 0 g")).toBeVisible();
+    await user.press(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByText("kcal · 340 g")).toBeVisible();
+    expect(screen.getByText("Per 340 g: 180 kcal · protein 36 g · carbs 10 g · fat 1 g")).toBeVisible();
+  });
+
+  it("changes the amount by one serving with − and +, and typing still works", async () => {
+    const backend = fakeLogBackend({ profile: testerProfile, foods: [oats] });
+    const user = await openToday();
+    await openFood(user, "Breakfast", oats);
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("1");
+    expect(screen.getByRole("button", { name: "Less" })).toBeDisabled();
+
+    await user.press(screen.getByRole("button", { name: "More" }));
+    await user.press(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("3");
+    await user.press(screen.getByRole("button", { name: "Less" }));
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("2");
+    expect(screen.getByLabelText("Calories")).toHaveTextContent("304");
+
+    await typeAmount(user, "1.5");
+    await user.press(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("2.5");
+    await user.press(screen.getByRole("button", { name: /^Add to Breakfast/ }));
+    await screen.findByRole("button", { name: "Add food to Breakfast" });
+    expect(backend.requests.find(({ method }) => method === "POST")?.body).toMatchObject({ unit: "servings", quantity: 2.5 });
+  });
+
+  it("changes a weight by 10 g with − and +", async () => {
+    fakeLogBackend({ profile: testerProfile, foods: [chickenBreast] });
+    const user = await openToday();
+    await openFood(user, "Lunch", chickenBreast);
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("100");
+
+    await user.press(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("110");
+    await user.press(screen.getByRole("button", { name: "Less" }));
+    await user.press(screen.getByRole("button", { name: "Less" }));
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("90");
+    expect(screen.getByLabelText("Calories")).toHaveTextContent("144");
+  });
+
   it("adds to the meal picked instead of the one it was opened from", async () => {
     const backend = fakeLogBackend({ profile: testerProfile, foods: [chickenBreast] });
     const user = await openToday();
@@ -377,6 +515,17 @@ describe("adding a food", () => {
 describe("in imperial units", () => {
   const imperialProfile: Profile = { ...testerProfile, units: "imperial" };
 
+  it("changes the amount by 1 oz with − and +", async () => {
+    fakeLogBackend({ profile: { ...testerProfile, units: "imperial" }, foods: [chickenBreast] });
+    const user = await openToday();
+    await openFood(user, "Lunch", chickenBreast);
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("4");
+
+    await user.press(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByLabelText("Amount")).toHaveDisplayValue("5");
+    expect(screen.getByText("kcal · 5 oz")).toBeVisible();
+  });
+
   it("enters the amount in oz and stores grams", async () => {
     const backend = fakeLogBackend({ profile: imperialProfile, foods: [chickenBreast] });
     const user = await openToday();
@@ -423,6 +572,33 @@ describe("Edit entry", () => {
     expect(screen.getByRole("radio", { name: "g" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Lunch" })).toBeChecked();
     expect(screen.getByLabelText("Calories")).toHaveTextContent("240");
+  });
+
+  it("shows the weight next to the kcal, when the entry was logged, and Macros by weight", async () => {
+    fakeLogBackend({
+      profile: testerProfile,
+      entries: [{ ...createChickenForLunch(), loggedAt: new Date(2026, 11, 23, 8, 12).toISOString() }],
+    });
+    const user = await openToday();
+
+    await openEntry(user, "Lunch", "Chicken breast");
+
+    expect(screen.getByText("No brand · logged 8:12")).toBeVisible();
+    expect(screen.getByText("kcal · 150 g")).toBeVisible();
+    expect(screen.getByText("by weight")).toBeVisible();
+    expect(screen.queryByText("Per 150 g")).toBeNull();
+  });
+
+  it("shows the brand before when an entry with one was logged", async () => {
+    fakeLogBackend({
+      profile: testerProfile,
+      entries: [{ ...createOatsForBreakfast(), loggedAt: new Date(2026, 11, 23, 14, 5).toISOString() }],
+    });
+    const user = await openToday();
+
+    await openEntry(user, "Breakfast", "Oats");
+
+    expect(screen.getByText("Quaker · logged 14:05")).toBeVisible();
   });
 
   it("saves a new amount, and the entry and the meal's subtotal follow", async () => {
@@ -488,7 +664,7 @@ describe("Edit entry", () => {
 
   it("keeps the entry's nutrition from its own copy when USDA has changed the food", async () => {
     // USDA now gives the chicken 200 kcal per 100 g; the entry was logged at 160.
-    const changedChicken: Food = { ...chickenBreast, nutrientsPerGram: { ...chickenBreast.nutrientsPerGram, kcal: 2 } };
+    const changedChicken: Food = { ...chickenBreast, nutrientsPerGram: { ...chickenBreast.nutrientsPerGram, calories: 2 } };
     const backend = fakeLogBackend({ profile: testerProfile, entries: [createChickenForLunch()], foods: [changedChicken] });
     const user = await openToday();
 

@@ -25,7 +25,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const [ageText, setAgeText] = useState(String(profile.age));
   const [texts, setTexts] = useState<MeasurementTexts>(initialTexts);
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(profile.activityLevel);
-  const [weightGoal, setWeightGoal] = useState<WeightGoal>(profile.goal);
+  const [weightGoal, setWeightGoal] = useState<WeightGoal>(profile.weightGoal);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -40,7 +40,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       heightCm: isHeightKept ? profile.heightCm : readHeightCm(texts, units),
       weightKg: isWeightKept ? profile.weightKg : readWeightKg(texts, units),
       activityLevel,
-      goal: weightGoal,
+      weightGoal,
       units,
     });
     if (!parsed.success) {

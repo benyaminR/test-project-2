@@ -14,13 +14,13 @@ import {
   noGoalOverrides,
   profileSchema,
 } from "@plate/shared";
+import { formatKcal } from "../src/food-amounts";
 import { Card, Segmented } from "../src/form-ui";
 import {
   type MeasurementTexts,
   emptyMeasurementTexts,
   formatMeasurements,
   formatBodyWeightUnit,
-  formatWholeNumber,
   readHeightCm,
   readWeightKg,
 } from "../src/measurements";
@@ -66,7 +66,7 @@ export default function ProfileSetupScreen() {
   const isWeightConverted = converted !== null && texts.weight === converted.texts.weight;
   const heightCm = isHeightConverted ? converted.heightCm : readHeightCm(texts, units);
   const weightKg = isWeightConverted ? converted.weightKg : readWeightKg(texts, units);
-  const parsed = profileSchema.safeParse({ sex, age, heightCm, weightKg, activityLevel, goal: weightGoal, units });
+  const parsed = profileSchema.safeParse({ sex, age, heightCm, weightKg, activityLevel, weightGoal, units });
   const profile: Profile | null = parsed.success ? parsed.data : null;
 
   const isStepDone = [
@@ -345,7 +345,7 @@ function DailyGoalsSummary({ profile }: { profile: Profile }) {
   return (
     <View style={styles.summary}>
       <Text style={styles.summaryKicker}>Your daily goal</Text>
-      <Text style={styles.summaryCalories}>{formatWholeNumber(goals.calories.value)} kcal</Text>
+      <Text style={styles.summaryCalories}>{formatKcal(goals.calories.value)} kcal</Text>
       <View style={styles.summaryMacros}>
         <Text style={styles.summaryMacro}>Protein {goals.protein.value} g</Text>
         <Text style={styles.summaryMacro}>Carbs {goals.carbs.value} g</Text>

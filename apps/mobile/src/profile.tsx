@@ -1,5 +1,5 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { type Profile, profileSchema } from "@plate/shared";
+import type { Profile } from "@plate/shared";
 import { ApiError } from "./api";
 import { useSession } from "./session";
 
@@ -23,7 +23,7 @@ const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 // Reads the profile of whoever is logged in, so the app knows whether to show Set up your profile.
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const { session, requestWithSession } = useSession();
+  const { session, backend } = useSession();
   // What was read, with the session it was read for, so another user's profile is never shown.
   const [read, setRead] = useState<{ token: string; state: ProfileLoad } | null>(null);
   const token = session?.token ?? null;
@@ -33,11 +33,9 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (token === null) return;
     let isCurrent = true;
-    requestWithSession("/profile").then(
-      (body) => {
-        if (!isCurrent) return;
-        const parsed = profileSchema.safeParse(body);
-        setRead({ token, state: parsed.success ? { status: "loaded", profile: parsed.data } : { status: "failed" } });
+    backend.getProfile().then(
+      (profile) => {
+        if (isCurrent) setRead({ token, state: { status: "loaded", profile } });
       },
       (error: unknown) => {
         if (!isCurrent) return;
@@ -48,7 +46,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return () => {
       isCurrent = false;
     };
-  }, [token, requestWithSession, reloadCount]);
+  }, [token, backend, reloadCount]);
 
   const reloadProfile = useCallback(() => {
     setRead(null);
@@ -57,10 +55,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
   const saveProfile = useCallback(
     async (profile: Profile) => {
-      const saved = profileSchema.parse(await requestWithSession("/profile", { method: "PUT", body: profile }));
+      const saved = await backend.saveProfile(profile);
       if (token !== null) setRead({ token, state: { status: "loaded", profile: saved } });
     },
-    [token, requestWithSession],
+    [token, backend],
   );
 
   const value = useMemo(() => {

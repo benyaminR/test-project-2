@@ -4,7 +4,7 @@ import { logDateSchema } from "./log";
 // The calories and macros eaten on one day, 0 for a day with nothing logged.
 export const daySummarySchema = z.object({
   date: logDateSchema,
-  kcal: z.number().nonnegative(),
+  calories: z.number().nonnegative(),
   protein: z.number().nonnegative(),
   carbs: z.number().nonnegative(),
   fat: z.number().nonnegative(),

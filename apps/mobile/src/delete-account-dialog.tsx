@@ -7,7 +7,7 @@ import { colors } from "./theme";
 
 // The alert that asks for the password before `DELETE /me`; `onDeleted` runs once the account is gone.
 export function DeleteAccountDialog({ onCancel, onDeleted }: { onCancel: () => void; onDeleted: () => void }) {
-  const { requestWithSession } = useSession();
+  const { backend } = useSession();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -18,7 +18,7 @@ export function DeleteAccountDialog({ onCancel, onDeleted }: { onCancel: () => v
     setError(null);
     try {
       const body: DeleteAccountRequest = { password };
-      await requestWithSession("/me", { method: "DELETE", body });
+      await backend.deleteAccount(body);
       onDeleted();
     } catch (caught) {
       setError(

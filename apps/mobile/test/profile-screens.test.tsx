@@ -2,6 +2,7 @@ import { userEvent } from "@testing-library/react-native";
 import { renderRouter, screen, within } from "expo-router/testing-library";
 import { type GoalOverrides, type Profile, calculateGoals, noGoalOverrides } from "@plate/shared";
 import { type FakeRequest, fakeBackend } from "./support/fake-backend";
+import { createEmptyDayLog } from "./support/fake-log-backend";
 import { secureStoreItems } from "./support/fake-secure-store";
 
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
@@ -12,7 +13,7 @@ const testerProfile: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 
@@ -24,6 +25,9 @@ function fakeProfileBackend(start: { profile?: Profile; overrides?: GoalOverride
   let isDown = start.isDown ?? false;
   const requests = fakeBackend((request: FakeRequest) => {
     if (isDown) return { status: 500 };
+    if (request.method === "GET" && request.path.startsWith("/log?")) {
+      return { status: 200, body: createEmptyDayLog(new URL(request.url).searchParams.get("date")) };
+    }
     const route = `${request.method} ${request.path}`;
     switch (route) {
       case "POST /auth/signup":
@@ -106,6 +110,25 @@ describe("Set up your profile", () => {
 
     expect(await screen.findByRole("header", { name: "Today" })).toBeVisible();
     expect(account.saved()).toEqual(testerProfile);
+  });
+
+  it("opens a Today that has loaded, with the calorie ring and the meals' Add buttons, right after setup", async () => {
+    fakeProfileBackend();
+    const user = userEvent.setup();
+    await renderApp();
+
+    await user.press(await screen.findByText("Sign up"));
+    await user.type(await screen.findByLabelText("Email"), "new1@example.com");
+    await user.type(screen.getByLabelText("Password"), "longenough");
+    await user.press(screen.getByRole("button", { name: "Create account" }));
+    await fillProfileSetup(user);
+    await user.press(screen.getByRole("button", { name: "Start tracking" }));
+
+    expect(await screen.findByLabelText("Calories left")).toBeVisible();
+    expect(screen.getByText("2,046")).toBeVisible();
+    for (const meal of ["Breakfast", "Lunch", "Dinner", "Snacks"]) {
+      expect(await screen.findByRole("button", { name: `Add your ${meal.toLowerCase()}` })).toBeVisible();
+    }
   });
 
   it("comes after logging in to an account without a profile", async () => {

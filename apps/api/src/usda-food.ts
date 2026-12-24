@@ -37,7 +37,7 @@ export const usdaSearchSchema = z.object({
 // USDA nutrient ids for each nutrient kept, the preferred one first. Foundation foods may give
 // energy only by Atwater factors (2048, 2047), carbs only by summation (1050), and sugar as 1063.
 const usdaNutrientIds: Record<NutrientKey, number[]> = {
-  kcal: [1008, 2048, 2047],
+  calories: [1008, 2048, 2047],
   protein: [1003],
   carbs: [1005, 1050],
   fat: [1004],

@@ -7,7 +7,7 @@ import { secureStoreItems } from "./support/fake-secure-store";
 jest.mock("expo-secure-store", () => jest.requireActual("./support/fake-secure-store").fakeSecureStore);
 
 const noNutrients = {
-  kcal: 0,
+  calories: 0,
   protein: 0,
   carbs: 0,
   fat: 0,
@@ -34,7 +34,7 @@ const brandedBanana: Food = {
   fdcId: 2012128,
   name: "BANANA",
   brand: "BETTER'N PEANUT BUTTER",
-  nutrientsPerGram: { ...noNutrients, kcal: 3.125, protein: 0.125, carbs: 0.40625, fat: 0.0625 },
+  nutrientsPerGram: { ...noNutrients, calories: 3.125, protein: 0.125, carbs: 0.40625, fat: 0.0625 },
   serving: { label: "2 Tbsp", grams: 32 },
 };
 
@@ -43,7 +43,7 @@ const rawBanana: Food = {
   fdcId: 173944,
   name: "Bananas, raw",
   brand: null,
-  nutrientsPerGram: { ...noNutrients, kcal: 0.89, protein: 0.0109, carbs: 0.2284, fat: 0.0033 },
+  nutrientsPerGram: { ...noNutrients, calories: 0.89, protein: 0.0109, carbs: 0.2284, fat: 0.0033 },
   serving: null,
 };
 
@@ -55,11 +55,11 @@ const overripeBanana: Food = {
   fdcId: 1105073,
   name: "Bananas, overripe, raw",
   brand: null,
-  nutrientsPerGram: { ...noNutrients, kcal: 0.85, protein: 0.0073, carbs: 0.201, fat: 0.0022 },
+  nutrientsPerGram: { ...noNutrients, calories: 0.85, protein: 0.0073, carbs: 0.201, fat: 0.0022 },
   serving: null,
 };
 
-const searchUnavailable = { status: 502, body: { error: "food_search_unavailable" } };
+const searchUnavailable = { status: 502, body: { error: "usda_unavailable" } };
 
 const testerProfile: Profile = {
   sex: "female",
@@ -67,7 +67,7 @@ const testerProfile: Profile = {
   heightCm: 165,
   weightKg: 60,
   activityLevel: "moderate",
-  goal: "keep",
+  weightGoal: "keep",
   units: "metric",
 };
 

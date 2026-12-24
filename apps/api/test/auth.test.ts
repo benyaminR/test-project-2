@@ -129,7 +129,7 @@ describe("auth routes", () => {
         const response = await app.inject({ method: "GET", url });
 
         expect(response.statusCode).toBe(401);
-        expect(response.json()).toEqual({ error: "unauthorized" });
+        expect(response.json()).toEqual({ error: "not_logged_in" });
       },
     );
 
